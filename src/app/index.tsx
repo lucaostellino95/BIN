@@ -23,6 +23,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } fro
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import AuthModal from '../components/AuthModal';
 import { testSupabaseConnection } from '../lib/supabase';
 
 
@@ -402,6 +403,7 @@ function distanceLimitMeters(distance: string) {
 }
 
 export default function HomeScreen() {
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
   useEffect(() => {
     let isMounted = true;
 
@@ -1127,6 +1129,20 @@ export default function HomeScreen() {
       >
         <Text style={styles.settingsIcon}>⚙</Text>
       </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.settingsButton, { right: 76 }]}
+        onPress={() => setAccountModalOpen(true)}
+        activeOpacity={0.75}
+        accessibilityLabel="Account BIN"
+      >
+        <Text style={styles.settingsIcon}>♙</Text>
+      </TouchableOpacity>
+
+      <AuthModal
+        visible={accountModalOpen}
+        onClose={() => setAccountModalOpen(false)}
+      />
 
       {position && !selectedPoint && !filtersOpen && (compassResetting || Math.min(compassHeading, 360 - compassHeading) > 2) && (
         <TouchableOpacity
