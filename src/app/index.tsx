@@ -444,6 +444,7 @@ export default function HomeScreen() {
   });
   const [gettingAddPointLocation, setGettingAddPointLocation] = useState(false);
   const [manualPinActive, setManualPinActive] = useState(false);
+  const [addPointLocationMode, setAddPointLocationMode] = useState<'gps' | 'manual'>('gps');
   const addPointMapRef = useRef<MapView | null>(null);
   const [selectedReportType, setSelectedReportType] = useState('Non funziona');
   const [selectedDuplicatePointId, setSelectedDuplicatePointId] = useState<string | null>(null);
@@ -720,6 +721,7 @@ export default function HomeScreen() {
       });
       setAddPointMapRegion(nextRegion);
       setManualPinActive(false);
+      setAddPointLocationMode('gps');
       setAddPointStep('map');
     } catch {
       Alert.alert(
@@ -737,7 +739,8 @@ export default function HomeScreen() {
       longitude: 7.6869,
     };
     setNewPointPosition(null);
-    setManualPinActive(false);
+    setManualPinActive(true);
+    setAddPointLocationMode('manual');
     setAddPointMapRegion({
       latitude: startingPoint.latitude,
       longitude: startingPoint.longitude,
@@ -1669,7 +1672,7 @@ export default function HomeScreen() {
                 />
               </MapView>
 
-              {manualPinActive && (
+              {(addPointLocationMode === 'manual' || manualPinActive) && (
                 <>
                   <View pointerEvents="none" style={{ position: 'absolute', top: Platform.OS === 'ios' ? 58 : 28, left: 18, right: 18, alignItems: 'center' }}>
                     <View style={{ backgroundColor: '#FFFFFF', borderRadius: 15, paddingHorizontal: 17, paddingVertical: 12, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 7, elevation: 5 }}>
@@ -1693,6 +1696,7 @@ export default function HomeScreen() {
                 >
                   <Text style={styles.gpsArrow}>➤</Text>
                 </TouchableOpacity>
+                {addPointLocationMode === 'gps' && (
                 <TouchableOpacity
                   onPress={() => setManualPinActive((active) => !active)}
                   activeOpacity={0.75}
@@ -1703,6 +1707,7 @@ export default function HomeScreen() {
                 >
                   <Text style={{ color: '#315641', fontSize: 27, lineHeight: 31 }}>⌖</Text>
                 </TouchableOpacity>
+                )}
               </View>
 
               <View style={{ position: 'absolute', left: 14, right: 14, bottom: Platform.OS === 'ios' ? 34 : 18, backgroundColor: '#FFFFFF', borderRadius: 22, padding: 17, shadowColor: '#173B2A', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.16, shadowRadius: 10, elevation: 9 }}>
