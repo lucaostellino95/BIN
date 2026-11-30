@@ -24,7 +24,6 @@ import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AuthModal from '../components/AuthModal';
-import { testSupabaseConnection } from '../lib/supabase';
 
 
 // Tipografia BIN: caratteri di sistema nativi, familiari e leggibili su entrambe le piattaforme.
@@ -404,23 +403,6 @@ function distanceLimitMeters(distance: string) {
 
 export default function HomeScreen() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  useEffect(() => {
-    let isMounted = true;
-
-    testSupabaseConnection().then((result) => {
-      if (isMounted) {
-        Alert.alert(
-          result.ok ? 'Supabase collegato' : 'Test Supabase',
-          result.message,
-        );
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
   const [mapRef, setMapRef] = useState<MapView | null>(null);
   const [compassHeading, setCompassHeading] = useState(0);
@@ -1136,7 +1118,12 @@ export default function HomeScreen() {
         activeOpacity={0.75}
         accessibilityLabel="Account BIN"
       >
-        <Text style={styles.settingsIcon}>♙</Text>
+        <Svg width={25} height={25} viewBox="0 0 24 24">
+          <Path
+            d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"
+            fill="#204B3A"
+          />
+        </Svg>
       </TouchableOpacity>
 
       <AuthModal
