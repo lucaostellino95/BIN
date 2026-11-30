@@ -21,6 +21,7 @@ type AuthModalProps = {
 export default function AuthModal({ visible, onClose }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [loading, setLoading] = useState(false);
@@ -116,7 +117,7 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent={false} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -184,21 +185,39 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
                       keyboardType="email-address"
                       autoCapitalize="none"
                       autoCorrect={false}
+                      autoComplete="email"
+                      textContentType="emailAddress"
+                      importantForAutofill="yes"
+                      returnKeyType="next"
                       style={styles.input}
                     />
                   </View>
 
                   <View style={styles.fieldGroup}>
                     <Text style={styles.label}>Password</Text>
-                    <TextInput
-                      value={password}
-                      onChangeText={setPassword}
-                      placeholder="Almeno 8 caratteri"
-                      placeholderTextColor="#91A398"
-                      secureTextEntry
-                      autoCapitalize="none"
-                      style={styles.input}
-                    />
+                    <View style={styles.passwordInputRow}>
+                      <TextInput
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="Almeno 8 caratteri"
+                        placeholderTextColor="#91A398"
+                        secureTextEntry={!passwordVisible}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                        textContentType={mode === 'signin' ? 'password' : 'newPassword'}
+                        importantForAutofill="yes"
+                        style={styles.passwordInput}
+                      />
+                      <TouchableOpacity
+                        onPress={() => setPasswordVisible((visible) => !visible)}
+                        style={styles.passwordVisibilityButton}
+                        accessibilityRole="button"
+                        accessibilityLabel={passwordVisible ? 'Nascondi password' : 'Mostra password'}
+                      >
+                        <Text style={styles.passwordVisibilityIcon}>{passwordVisible ? '◉' : '◎'}</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
 
                   <TouchableOpacity style={[styles.primaryButton, loading && styles.disabledButton]} onPress={submitAuth} disabled={loading}>
@@ -227,17 +246,16 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(12, 30, 20, 0.42)',
-    justifyContent: 'flex-end',
+    backgroundColor: '#FFFFFF',
   },
-  keyboardArea: { width: '100%' },
+  keyboardArea: { flex: 1, width: '100%' },
   panel: {
-    maxHeight: '88%',
+    flex: 1,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingHorizontal: 22,
-    paddingTop: 22,
+    paddingTop: Platform.OS === 'ios' ? 58 : 28,
     paddingBottom: 30,
   },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22 },
@@ -253,6 +271,10 @@ const styles = StyleSheet.create({
   fieldGroup: { marginBottom: 15 },
   label: { color: '#315641', fontSize: 12, fontWeight: '700', marginBottom: 7 },
   input: { borderWidth: 1, borderColor: '#DCE7DE', borderRadius: 13, paddingHorizontal: 14, paddingVertical: 13, color: '#204B3A', fontSize: 14, backgroundColor: '#FBFDFC' },
+  passwordInputRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#DCE7DE', borderRadius: 13, backgroundColor: '#FBFDFC', paddingRight: 12 },
+  passwordInput: { flex: 1, paddingHorizontal: 14, paddingVertical: 13, color: '#204B3A', fontSize: 14 },
+  passwordVisibilityButton: { width: 38, height: 42, alignItems: 'center', justifyContent: 'center' },
+  passwordVisibilityIcon: { color: '#315641', fontSize: 21, fontWeight: '700' },
   primaryButton: { backgroundColor: '#204B3A', borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 7 },
   primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   disabledButton: { opacity: 0.65 },
