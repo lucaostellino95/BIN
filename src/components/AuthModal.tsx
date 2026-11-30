@@ -238,11 +238,11 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
                   <View style={styles.socialSection}>
                     <View style={styles.socialDivider}><View style={styles.socialLine} /><Text style={styles.socialDividerText}>oppure continua con</Text><View style={styles.socialLine} /></View>
                     <TouchableOpacity style={styles.socialButton} onPress={() => showProviderSetup('Google')} accessibilityRole="button">
-                      <View style={styles.googleMark}><Text style={styles.googleG}>G</Text><View style={styles.googleColorDots}><View style={[styles.googleDot, { backgroundColor: '#EA4335' }]} /><View style={[styles.googleDot, { backgroundColor: '#FBBC05' }]} /><View style={[styles.googleDot, { backgroundColor: '#34A853' }]} /></View></View>
+                      <Svg width={22} height={22} viewBox="0 0 24 24" style={styles.googleMark}><Path fill="#4285F4" d="M23.5 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.72a5.75 5.75 0 0 1-2.49 3.77v3.08h4.03c2.36-2.17 3.74-5.37 3.74-9.09Z" /><Path fill="#34A853" d="M12 24c3.38 0 6.22-1.12 8.29-3.04l-4.03-3.08c-1.12.75-2.56 1.2-4.26 1.2-3.27 0-6.04-2.21-7.03-5.18H.81v3.18A12 12 0 0 0 12 24Z" /><Path fill="#FBBC05" d="M4.97 13.9A7.2 7.2 0 0 1 4.59 12c0-.66.12-1.3.38-1.9V6.92H.81A12 12 0 0 0 0 12c0 1.94.46 3.78 1.27 5.08l3.7-3.18Z" /><Path fill="#EA4335" d="M12 4.92c1.84 0 3.5.63 4.8 1.87l3.6-3.6C18.22 1.22 15.38 0 12 0A12 12 0 0 0 .81 6.92l4.16 3.18C5.96 7.13 8.73 4.92 12 4.92Z" /></Svg>
                       <Text style={styles.socialGoogleText}>Continua con Google</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[styles.socialButton, styles.appleButton]} onPress={() => showProviderSetup('Apple')} accessibilityRole="button">
-                      <Text style={styles.appleMark}>●</Text><Text style={styles.socialAppleText}>Continua con Apple</Text>
+                      <Svg width={20} height={22} viewBox="0 0 24 24" style={styles.appleMark}><Path fill="#FFFFFF" d="M17.05 20.28c-.98.95-2.05.8-3.08.36-1.09-.46-2.08-.48-3.23 0-1.44.59-2.2.42-3.06-.36C2.77 15.16 3.5 7.34 9.02 7.05c1.33.07 2.26.74 3.05.8 1.18-.24 2.31-.93 3.58-.84 1.52.12 2.66.72 3.42 1.8-3.13 1.87-2.39 5.97.49 7.12-.57 1.5-1.3 2.98-2.51 4.36ZM12 7c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25Z" /></Svg><Text style={styles.socialAppleText}>Continua con Apple</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.socialButton} onPress={() => showProviderSetup('Microsoft')} accessibilityRole="button">
                       <View style={styles.microsoftMark}><View style={[styles.microsoftSquare, { backgroundColor: '#F25022' }]} /><View style={[styles.microsoftSquare, { backgroundColor: '#7FBA00' }]} /><View style={[styles.microsoftSquare, { backgroundColor: '#00A4EF' }]} /><View style={[styles.microsoftSquare, { backgroundColor: '#FFB900' }]} /></View>
@@ -304,12 +304,9 @@ const styles = StyleSheet.create({
   socialDividerText: { color: '#91A398', fontSize: 11, fontWeight: '600' },
   socialButton: { height: 48, borderRadius: 13, borderWidth: 1, borderColor: '#DCE4DE', backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 9, position: 'relative' },
   socialGoogleText: { color: '#3C4043', fontSize: 13, fontWeight: '700' },
-  googleMark: { position: 'absolute', left: 16, flexDirection: 'row', alignItems: 'center' },
-  googleG: { color: '#4285F4', fontSize: 21, fontWeight: '800' },
-  googleColorDots: { marginLeft: 2, gap: 2 },
-  googleDot: { width: 4, height: 4, borderRadius: 2 },
+  googleMark: { position: 'absolute', left: 16 },
   appleButton: { backgroundColor: '#000000', borderColor: '#000000' },
-  appleMark: { position: 'absolute', left: 18, color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  appleMark: { position: 'absolute', left: 17 },
   socialAppleText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   microsoftMark: { position: 'absolute', left: 17, width: 18, height: 18, flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   microsoftSquare: { width: 8, height: 8 },
