@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
 
 type AuthModalProps = {
@@ -116,6 +117,10 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
     setNotice(error ? error.message : 'Hai effettuato la disconnessione.');
   }
 
+  function showProviderSetup(provider: string) {
+    setNotice(`L’accesso con ${provider} sarà attivato dopo aver completato la configurazione sicura del provider.`);
+  }
+
   return (
     <Modal visible={visible} transparent={false} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -215,7 +220,11 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
                         accessibilityRole="button"
                         accessibilityLabel={passwordVisible ? 'Nascondi password' : 'Mostra password'}
                       >
-                        <Text style={styles.passwordVisibilityIcon}>{passwordVisible ? '◉' : '◎'}</Text>
+                        <Svg width={23} height={23} viewBox="0 0 24 24" fill="none">
+                          <Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" stroke="#5F6F65" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                          <Circle cx="12" cy="12" r="3" stroke="#5F6F65" strokeWidth={1.8} />
+                          {!passwordVisible && <Path d="M4 20 20 4" stroke="#5F6F65" strokeWidth={2} strokeLinecap="round" />}
+                        </Svg>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -225,6 +234,21 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
                       ? <ActivityIndicator color="#FFFFFF" />
                       : <Text style={styles.primaryButtonText}>{mode === 'signin' ? 'Accedi a BIN' : 'Crea il mio account'}</Text>}
                   </TouchableOpacity>
+
+                  <View style={styles.socialSection}>
+                    <View style={styles.socialDivider}><View style={styles.socialLine} /><Text style={styles.socialDividerText}>oppure continua con</Text><View style={styles.socialLine} /></View>
+                    <TouchableOpacity style={styles.socialButton} onPress={() => showProviderSetup('Google')} accessibilityRole="button">
+                      <View style={styles.googleMark}><Text style={styles.googleG}>G</Text><View style={styles.googleColorDots}><View style={[styles.googleDot, { backgroundColor: '#EA4335' }]} /><View style={[styles.googleDot, { backgroundColor: '#FBBC05' }]} /><View style={[styles.googleDot, { backgroundColor: '#34A853' }]} /></View></View>
+                      <Text style={styles.socialGoogleText}>Continua con Google</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.socialButton, styles.appleButton]} onPress={() => showProviderSetup('Apple')} accessibilityRole="button">
+                      <Text style={styles.appleMark}>●</Text><Text style={styles.socialAppleText}>Continua con Apple</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.socialButton} onPress={() => showProviderSetup('Microsoft')} accessibilityRole="button">
+                      <View style={styles.microsoftMark}><View style={[styles.microsoftSquare, { backgroundColor: '#F25022' }]} /><View style={[styles.microsoftSquare, { backgroundColor: '#7FBA00' }]} /><View style={[styles.microsoftSquare, { backgroundColor: '#00A4EF' }]} /><View style={[styles.microsoftSquare, { backgroundColor: '#FFB900' }]} /></View>
+                      <Text style={styles.socialMicrosoftText}>Continua con Microsoft</Text>
+                    </TouchableOpacity>
+                  </View>
 
                   <Text style={styles.helper}>
                     {mode === 'signup'
@@ -273,8 +297,23 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#DCE7DE', borderRadius: 13, paddingHorizontal: 14, paddingVertical: 13, color: '#204B3A', fontSize: 14, backgroundColor: '#FBFDFC' },
   passwordInputRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#DCE7DE', borderRadius: 13, backgroundColor: '#FBFDFC', paddingRight: 12 },
   passwordInput: { flex: 1, paddingHorizontal: 14, paddingVertical: 13, color: '#204B3A', fontSize: 14 },
-  passwordVisibilityButton: { width: 38, height: 42, alignItems: 'center', justifyContent: 'center' },
-  passwordVisibilityIcon: { color: '#315641', fontSize: 21, fontWeight: '700' },
+  passwordVisibilityButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  socialSection: { marginTop: 19 },
+  socialDivider: { flexDirection: 'row', alignItems: 'center', marginBottom: 13, gap: 10 },
+  socialLine: { flex: 1, height: 1, backgroundColor: '#E5ECE7' },
+  socialDividerText: { color: '#91A398', fontSize: 11, fontWeight: '600' },
+  socialButton: { height: 48, borderRadius: 13, borderWidth: 1, borderColor: '#DCE4DE', backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 9, position: 'relative' },
+  socialGoogleText: { color: '#3C4043', fontSize: 13, fontWeight: '700' },
+  googleMark: { position: 'absolute', left: 16, flexDirection: 'row', alignItems: 'center' },
+  googleG: { color: '#4285F4', fontSize: 21, fontWeight: '800' },
+  googleColorDots: { marginLeft: 2, gap: 2 },
+  googleDot: { width: 4, height: 4, borderRadius: 2 },
+  appleButton: { backgroundColor: '#000000', borderColor: '#000000' },
+  appleMark: { position: 'absolute', left: 18, color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  socialAppleText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  microsoftMark: { position: 'absolute', left: 17, width: 18, height: 18, flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  microsoftSquare: { width: 8, height: 8 },
+  socialMicrosoftText: { color: '#3C4043', fontSize: 13, fontWeight: '700' },
   primaryButton: { backgroundColor: '#204B3A', borderRadius: 14, paddingVertical: 15, alignItems: 'center', marginTop: 7 },
   primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   disabledButton: { opacity: 0.65 },
