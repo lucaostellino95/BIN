@@ -149,11 +149,16 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
       if (result.type === 'success' && result.url) {
         const callbackUrl = new URL(result.url);
         const params = new URLSearchParams(callbackUrl.hash.replace(/^#/, ''));
+        const queryParams = callbackUrl.searchParams;
         const accessToken = params.get('access_token');
         const refreshToken = params.get('refresh_token');
-        const authError = params.get('error_description') ?? params.get('error');
+        const authError =
+          params.get('error_description') ??
+          params.get('error') ??
+          queryParams.get('error_description') ??
+          queryParams.get('error');
 
-        if (authError) throw new Error(decodeURIComponent(authError));
+        if (authError) throw new Error(authError);
         if (!accessToken || !refreshToken) {
           throw new Error('Google non ha restituito i token di accesso. Riprova.');
         }
