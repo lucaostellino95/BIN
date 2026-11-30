@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,6 +15,8 @@ import {
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { supabase } from '../lib/supabase';
+
+WebBrowser.maybeCompleteAuthSession();
 
 type AuthModalProps = {
   visible: boolean;
@@ -115,6 +119,60 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
     const { error } = await supabase.auth.signOut();
     setLoading(false);
     setNotice(error ? error.message : 'Hai effettuato la disconnessione.');
+  }
+
+  async function signInWithGoogle() {
+    if (!supabase) {
+      setNotice('Configurazione Supabase non disponibile. Controlla il file .env.');
+      return;
+    }
+
+    setLoading(true);
+    setNotice('');
+
+    try {
+      const redirectTo = Linking.createURL('auth/callback');
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+
+      if (error) throw error;
+      if (!data.url) throw new Error('Google non ha restituito un indirizzo di accesso.');
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+
+      if (result.type === 'success' && result.url) {
+        const callbackUrl = new URL(result.url);
+        const params = new URLSearchParams(callbackUrl.hash.replace(/^#/, ''));
+        const accessToken = params.get('access_token');
+        const refreshToken = params.get('refresh_token');
+        const authError = params.get('error_description') ?? params.get('error');
+
+        if (authError) throw new Error(decodeURIComponent(authError));
+        if (!accessToken || !refreshToken) {
+          throw new Error('Google non ha restituito i token di accesso. Riprova.');
+        }
+
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+        if (sessionError) throw sessionError;
+
+        setNotice('Accesso con Google effettuato. Bentornato su BIN!');
+      } else if (result.type === 'cancel' || result.type === 'dismiss') {
+        setNotice('Accesso con Google annullato.');
+      }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Accesso con Google non riuscito. Riprova.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   function showProviderSetup(provider: string) {
@@ -237,7 +295,7 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
 
                   <View style={styles.socialSection}>
                     <View style={styles.socialDivider}><View style={styles.socialLine} /><Text style={styles.socialDividerText}>oppure continua con</Text><View style={styles.socialLine} /></View>
-                    <TouchableOpacity style={styles.socialButton} onPress={() => showProviderSetup('Google')} accessibilityRole="button">
+                    <TouchableOpacity style={styles.socialButton} onPress={signInWithGoogle} disabled={loading} accessibilityRole="button">
                       <Svg width={22} height={22} viewBox="0 0 24 24" style={styles.googleMark}><Path fill="#4285F4" d="M23.5 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.72a5.75 5.75 0 0 1-2.49 3.77v3.08h4.03c2.36-2.17 3.74-5.37 3.74-9.09Z" /><Path fill="#34A853" d="M12 24c3.38 0 6.22-1.12 8.29-3.04l-4.03-3.08c-1.12.75-2.56 1.2-4.26 1.2-3.27 0-6.04-2.21-7.03-5.18H.81v3.18A12 12 0 0 0 12 24Z" /><Path fill="#FBBC05" d="M4.97 13.9A7.2 7.2 0 0 1 4.59 12c0-.66.12-1.3.38-1.9V6.92H.81A12 12 0 0 0 0 12c0 1.94.46 3.78 1.27 5.08l3.7-3.18Z" /><Path fill="#EA4335" d="M12 4.92c1.84 0 3.5.63 4.8 1.87l3.6-3.6C18.22 1.22 15.38 0 12 0A12 12 0 0 0 .81 6.92l4.16 3.18C5.96 7.13 8.73 4.92 12 4.92Z" /></Svg>
                       <Text style={styles.socialGoogleText}>Continua con Google</Text>
                     </TouchableOpacity>
