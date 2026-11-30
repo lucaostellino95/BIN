@@ -121,6 +121,7 @@ const DISTANCES = ['250 m', '500 m', '1 km', '2 km', '5 km', 'Tutti'];
 
 type DemoPoint = {
   id: string;
+  categoryId?: string;
   title: string;
   subcategoryId: string;
   icon: string;
@@ -428,7 +429,12 @@ export default function HomeScreen() {
   const [appliedDistance, setAppliedDistance] = useState('Tutti');
   const [selectedPoint, setSelectedPoint] = useState<(DemoPoint & { latitude: number; longitude: number }) | null>(null);
   const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method'>('closed');
+  const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method' | 'manual'>('closed');
+  const [customPoints, setCustomPoints] = useState<Array<DemoPoint & { latitude: number; longitude: number }>>([]);
+  const [newPointCategory, setNewPointCategory] = useState<string | null>(null);
+  const [newPointSubcategory, setNewPointSubcategory] = useState<string | null>(null);
+  const [newPointName, setNewPointName] = useState('');
+  const [newPointDescription, setNewPointDescription] = useState('');
   const [newPointPosition, setNewPointPosition] = useState<{ latitude: number; longitude: number; accuracy: number | null } | null>(null);
   const [addPointMapRegion, setAddPointMapRegion] = useState({
     latitude: 45.0703,
@@ -762,6 +768,43 @@ export default function HomeScreen() {
     addPointMapRef.current?.animateToRegion(nextRegion, 500);
   }
 
+  function openManualPointEntry() {
+    setNewPointCategory(null);
+    setNewPointSubcategory(null);
+    setNewPointName('');
+    setNewPointDescription('');
+    setAddPointStep('manual');
+  }
+
+  function publishManualPoint() {
+    if (!newPointPosition || !newPointCategory || !newPointSubcategory) {
+      Alert.alert('Informazioni mancanti', 'Seleziona una categoria e una sottocategoria prima di continuare.');
+      return;
+    }
+    const category = CATEGORIES.find((item) => item.id === newPointCategory);
+    const subcategory = category?.subcategories.find((item) => item.id === newPointSubcategory);
+    if (!category || !subcategory) return;
+
+    const createdPoint = {
+      id: `local-${Date.now()}`,
+      categoryId: category.id,
+      title: newPointName.trim() || subcategory.label,
+      subcategoryId: subcategory.id,
+      icon: category.icon,
+      description: newPointDescription.trim() || `${subcategory.label}. Informazioni non ancora verificate.`,
+      latitudeOffset: 0,
+      longitudeOffset: 0,
+      latitude: newPointPosition.latitude,
+      longitude: newPointPosition.longitude,
+    };
+    setCustomPoints((current) => [...current, createdPoint]);
+    setAppliedSubcategories(null);
+    setAppliedDistance('Tutti');
+    setSelectedPoint(createdPoint);
+    setAddPointStep('closed');
+    Alert.alert('Punto aggiunto', 'Il punto è stato aggiunto alla mappa di questo dispositivo con stato “Da verificare”. In questa fase di sviluppo non è ancora condiviso con gli altri utenti.');
+  }
+
   function confirmNewPointLocation() {
     const distanceFromGps = newPointPosition
       ? distanceBetweenMeters(
@@ -893,12 +936,15 @@ export default function HomeScreen() {
   }
 
   const demoPoints = position
-    ? DEMO_POINTS.map((point) => ({
-        ...point,
-        latitude: position.latitude + point.latitudeOffset,
-        longitude: position.longitude + point.longitudeOffset,
-      }))
-    : [];
+    ? [
+        ...DEMO_POINTS.map((point) => ({
+          ...point,
+          latitude: position.latitude + point.latitudeOffset,
+          longitude: position.longitude + point.longitudeOffset,
+        })),
+        ...customPoints,
+      ]
+    : customPoints;
 
   const visibleDemoPoints = position
     ? demoPoints.filter((point) =>
@@ -1689,6 +1735,54 @@ export default function HomeScreen() {
                 </View>
               </View>
             </View>
+          ) : addPointStep === 'manual' ? (
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 30 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 25 }}>
+                  <Text style={{ color: '#204B3A', fontSize: 21, fontWeight: '800' }}>Aggiungi un punto</Text>
+                  <TouchableOpacity onPress={() => setAddPointStep('closed')} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#E9EFE9', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Chiudi">
+                    <Text style={{ color: '#315641', fontSize: 24, lineHeight: 27 }}>×</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={{ color: '#204B3A', fontSize: 23, fontWeight: '800', marginBottom: 6 }}>Descrivi il punto</Text>
+                <Text style={{ color: '#789080', fontSize: 12, lineHeight: 18, marginBottom: 18 }}>Scegli prima la categoria e poi il tipo di punto.</Text>
+                <Text style={styles.reportFieldLabel}>Categoria</Text>
+                <View style={{ gap: 8, marginBottom: 14 }}>
+                  {CATEGORIES.map((category) => (
+                    <TouchableOpacity key={category.id} onPress={() => { setNewPointCategory(category.id); setNewPointSubcategory(null); }} activeOpacity={0.75} style={{ minHeight: 48, borderRadius: 13, borderWidth: 1, borderColor: newPointCategory === category.id ? '#9AB5A0' : '#E5EBE5', backgroundColor: newPointCategory === category.id ? '#EDF4EE' : '#FFFFFF', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Text style={{ fontSize: 19 }}>{category.icon}</Text>
+                      <Text style={{ flex: 1, color: '#315641', fontSize: 13, fontWeight: '700' }}>{category.label}</Text>
+                      {newPointCategory === category.id && <Text style={{ color: '#315641', fontWeight: '800' }}>✓</Text>}
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {newPointCategory && (
+                  <>
+                    <Text style={styles.reportFieldLabel}>Sottocategoria</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                      {CATEGORIES.find((category) => category.id === newPointCategory)?.subcategories.map((subcategory) => (
+                        <TouchableOpacity key={subcategory.id} onPress={() => setNewPointSubcategory(subcategory.id)} activeOpacity={0.75} style={{ minHeight: 36, borderRadius: 18, paddingHorizontal: 12, justifyContent: 'center', borderWidth: 1, borderColor: newPointSubcategory === subcategory.id ? '#9AB5A0' : '#E5EBE5', backgroundColor: newPointSubcategory === subcategory.id ? '#EDF4EE' : '#FFFFFF' }}>
+                          <Text style={{ color: newPointSubcategory === subcategory.id ? '#204B3A' : '#68796D', fontSize: 12, fontWeight: newPointSubcategory === subcategory.id ? '700' : '500' }}>{subcategory.label}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
+                )}
+                <Text style={styles.reportFieldLabel}>Nome del punto (facoltativo)</Text>
+                <TextInput value={newPointName} onChangeText={setNewPointName} placeholder="Es. Fontanella del parco" placeholderTextColor="#9AA69D" maxLength={70} style={{ minHeight: 44, borderWidth: 1, borderColor: '#E5EBE5', borderRadius: 12, paddingHorizontal: 12, color: '#315641', fontSize: 13, backgroundColor: '#FFFFFF' }} />
+                <Text style={styles.reportFieldLabel}>Descrizione (facoltativa)</Text>
+                <TextInput value={newPointDescription} onChangeText={setNewPointDescription} placeholder="Aggiungi informazioni utili…" placeholderTextColor="#9AA69D" multiline maxLength={300} textAlignVertical="top" style={{ minHeight: 82, borderWidth: 1, borderColor: '#E5EBE5', borderRadius: 12, padding: 12, color: '#315641', fontSize: 13, backgroundColor: '#FFFFFF' }} />
+                <Text style={{ color: '#8A9B8E', fontSize: 10, lineHeight: 15, marginTop: 10 }}>Il punto verrà mostrato come “Da verificare”. Il nome e la descrizione sono facoltativi.</Text>
+                <View style={{ flexDirection: 'row', gap: 9, marginTop: 18 }}>
+                  <TouchableOpacity onPress={() => setAddPointStep('method')} style={{ flex: 1, height: 46, borderRadius: 13, backgroundColor: '#F1F5F1', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#315641', fontSize: 12, fontWeight: '700' }}>Indietro</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={publishManualPoint} style={{ flex: 1.5, height: 46, borderRadius: 13, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Conferma e aggiungi</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </KeyboardAvoidingView>
           ) : (
             <View style={{ flex: 1, paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 30 }}>
@@ -1712,7 +1806,7 @@ export default function HomeScreen() {
                 <Text style={{ color: '#789080', fontSize: 22 }}>›</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => Alert.alert('Inserimento manuale', 'Nel prossimo passaggio potrai scegliere categoria e sottocategoria e inserire le informazioni del punto.')}
+                onPress={openManualPointEntry}
                 activeOpacity={0.8}
                 style={{ minHeight: 92, borderRadius: 18, borderWidth: 1, borderColor: '#DCE7DD', backgroundColor: '#FFFFFF', padding: 17, flexDirection: 'row', alignItems: 'center', gap: 14 }}
               >
