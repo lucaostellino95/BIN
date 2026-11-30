@@ -1830,7 +1830,7 @@ export default function HomeScreen() {
             <View style={{ flex: 1, justifyContent: 'center', paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
               <Text style={{ color: '#204B3A', fontSize: 22, fontWeight: '800', textAlign: 'center', marginBottom: 12 }}>Foto acquisita</Text>
               <Text style={{ color: '#647568', fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 20 }}>
-                Lo scatto è disponibile temporaneamente per il passaggio di riconoscimento. Il collegamento al servizio AI è il prossimo step; per ora puoi completare l'inserimento manualmente.
+                {newPointPhotoUri ? 'Lo scatto è disponibile temporaneamente per il passaggio di riconoscimento. Il collegamento al servizio AI è il prossimo step; per ora puoi completare l’inserimento manualmente.' : 'Non è stata acquisita una foto. Puoi comunque completare l’inserimento manualmente.'}
               </Text>
               <View style={{ backgroundColor: '#F1F5F1', borderRadius: 15, padding: 15, marginBottom: 22 }}>
                 <Text style={{ color: '#315641', fontSize: 12, lineHeight: 19 }}>
