@@ -21,6 +21,8 @@ import {
 import MapView, { Marker, UrlTile } from 'react-native-maps';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 
 // Tipografia BIN: caratteri di sistema nativi, familiari e leggibili su entrambe le piattaforme.
@@ -429,12 +431,13 @@ export default function HomeScreen() {
   const [appliedDistance, setAppliedDistance] = useState('Tutti');
   const [selectedPoint, setSelectedPoint] = useState<(DemoPoint & { latitude: number; longitude: number }) | null>(null);
   const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method' | 'manual'>('closed');
+  const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method' | 'manual' | 'cameraInfo' | 'cameraResult'>('closed');
   const [customPoints, setCustomPoints] = useState<Array<DemoPoint & { latitude: number; longitude: number }>>([]);
   const [newPointCategory, setNewPointCategory] = useState<string | null>(null);
   const [newPointSubcategory, setNewPointSubcategory] = useState<string | null>(null);
   const [newPointName, setNewPointName] = useState('');
   const [newPointDescription, setNewPointDescription] = useState('');
+  const [newPointPhotoUri, setNewPointPhotoUri] = useState<string | null>(null);
   const [newPointPosition, setNewPointPosition] = useState<{ latitude: number; longitude: number; accuracy: number | null } | null>(null);
   const [addPointMapRegion, setAddPointMapRegion] = useState({
     latitude: 45.0703,
@@ -771,7 +774,66 @@ export default function HomeScreen() {
     addPointMapRef.current?.animateToRegion(nextRegion, 500);
   }
 
+  async function openPointCamera() {
+    try {
+      const infoAlreadyShown = await AsyncStorage.getItem('bin_camera_privacy_info_seen');
+      if (infoAlreadyShown !== 'true') {
+        setAddPointStep('cameraInfo');
+        return;
+      }
+      await launchPointCamera();
+    } catch {
+      setAddPointStep('cameraInfo');
+    }
+  }
+
+  async function launchPointCamera() {
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          'Accesso alla fotocamera non disponibile',
+          'Per scattare la foto, consenti a BIN di usare la fotocamera. Puoi comunque inserire il punto manualmente.',
+          [
+            { text: 'Inserisci manualmente', onPress: openManualPointEntry },
+            ...(permission.canAskAgain ? [{ text: 'Riprova', onPress: () => { void launchPointCamera(); } }] : [{ text: 'Apri impostazioni', onPress: () => { void Linking.openSettings(); } }]),
+          ]
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.75,
+        exif: false,
+      });
+
+      if (result.canceled) return;
+      const photoUri = result.assets?.[0]?.uri;
+      if (!photoUri) {
+        Alert.alert('Foto non disponibile', 'Non siamo riusciti ad acquisire la foto. Puoi riprovare o inserire il punto manualmente.');
+        return;
+      }
+
+      setNewPointPhotoUri(photoUri);
+      setAddPointStep('cameraResult');
+    } catch {
+      Alert.alert('Fotocamera non disponibile', 'Non è stato possibile aprire la fotocamera. Puoi comunque inserire il punto manualmente.');
+    }
+  }
+
+  async function continueFromCameraInfo() {
+    try {
+      await AsyncStorage.setItem('bin_camera_privacy_info_seen', 'true');
+    } catch {
+      // Se il salvataggio non è disponibile, la schermata informativa potrà ricomparire.
+    }
+    await launchPointCamera();
+  }
+
   function openManualPointEntry() {
+    setNewPointPhotoUri(null);
     setNewPointCategory(null);
     setNewPointSubcategory(null);
     setNewPointName('');
@@ -1740,6 +1802,46 @@ export default function HomeScreen() {
                 </View>
               </View>
             </View>
+          ) : addPointStep === 'cameraInfo' ? (
+            <View style={{ flex: 1, justifyContent: 'center', paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
+              <Text style={{ color: '#204B3A', fontSize: 21, fontWeight: '800', marginBottom: 22 }}>Prima di scattare</Text>
+              <View style={{ width: 66, height: 66, borderRadius: 20, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 20 }}>
+                <Text style={{ fontSize: 34 }}>▣</Text>
+              </View>
+              <Text style={{ color: '#204B3A', fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 10 }}>Una foto per aiutare BIN</Text>
+              <Text style={{ color: '#647568', fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 18 }}>
+                La foto verrà utilizzata esclusivamente per analizzare il punto e suggerire categoria e sottocategoria.
+              </Text>
+              <View style={{ backgroundColor: '#F1F5F1', borderRadius: 15, padding: 15, marginBottom: 22 }}>
+                <Text style={{ color: '#315641', fontSize: 12, lineHeight: 19 }}>
+                  Non verrà pubblicata né aggiunta alla scheda del punto. Potrai controllare e modificare ogni suggerimento prima di confermare la segnalazione.
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => { void continueFromCameraInfo(); }} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>Ho capito, continua</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setAddPointStep('method')} style={{ alignSelf: 'center', padding: 14, marginTop: 8 }}>
+                <Text style={{ color: '#64806B', fontSize: 12, fontWeight: '700' }}>Indietro</Text>
+              </TouchableOpacity>
+            </View>
+          ) : addPointStep === 'cameraResult' ? (
+            <View style={{ flex: 1, justifyContent: 'center', paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
+              <Text style={{ color: '#204B3A', fontSize: 22, fontWeight: '800', textAlign: 'center', marginBottom: 12 }}>Foto acquisita</Text>
+              <Text style={{ color: '#647568', fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 20 }}>
+                Lo scatto è disponibile temporaneamente per il passaggio di riconoscimento. Il collegamento al servizio AI è il prossimo step; per ora puoi completare l'inserimento manualmente.
+              </Text>
+              <View style={{ backgroundColor: '#F1F5F1', borderRadius: 15, padding: 15, marginBottom: 22 }}>
+                <Text style={{ color: '#315641', fontSize: 12, lineHeight: 19 }}>
+                  La foto non verrà salvata nella scheda del punto né pubblicata. Se esci dal flusso, il riferimento temporaneo allo scatto viene eliminato.
+                </Text>
+              </View>
+              <TouchableOpacity onPress={openManualPointEntry} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>Continua manualmente</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { setNewPointPhotoUri(null); setAddPointStep('method'); }} style={{ alignSelf: 'center', padding: 14, marginTop: 8 }}>
+                <Text style={{ color: '#64806B', fontSize: 12, fontWeight: '700' }}>Annulla e torna indietro</Text>
+              </TouchableOpacity>
+            </View>
           ) : addPointStep === 'manual' ? (
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
               <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 30 }}>
@@ -1799,7 +1901,7 @@ export default function HomeScreen() {
               <Text style={{ color: '#204B3A', fontSize: 24, fontWeight: '800', marginBottom: 8 }}>Come vuoi inserire il punto?</Text>
               <Text style={{ color: '#789080', fontSize: 13, lineHeight: 19, marginBottom: 24 }}>La posizione è stata acquisita. Ora scegli come descrivere ciò che hai trovato.</Text>
               <TouchableOpacity
-                onPress={() => Alert.alert('Riconoscimento con AI', 'Nel prossimo passaggio attiveremo la fotocamera e il riconoscimento automatico. La foto servirà solo per analizzare il punto e non verrà pubblicata nella sua scheda.')}
+                onPress={() => { void openPointCamera(); }}
                 activeOpacity={0.8}
                 style={{ minHeight: 92, borderRadius: 18, borderWidth: 1, borderColor: '#DCE7DD', backgroundColor: '#FFFFFF', padding: 17, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 }}
               >
