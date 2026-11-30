@@ -428,7 +428,7 @@ export default function HomeScreen() {
   const [appliedDistance, setAppliedDistance] = useState('Tutti');
   const [selectedPoint, setSelectedPoint] = useState<(DemoPoint & { latitude: number; longitude: number }) | null>(null);
   const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map'>('closed');
+  const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method'>('closed');
   const [newPointPosition, setNewPointPosition] = useState<{ latitude: number; longitude: number; accuracy: number | null } | null>(null);
   const [addPointMapRegion, setAddPointMapRegion] = useState({
     latitude: 45.0703,
@@ -779,11 +779,7 @@ export default function HomeScreen() {
         ? newPointPosition?.accuracy ?? null
         : null,
     });
-    setAddPointStep('closed');
-    Alert.alert(
-      'Posizione selezionata',
-      'La posizione è stata acquisita. Nel prossimo passaggio aggiungeremo la scelta tra fotocamera con riconoscimento AI e inserimento manuale.'
-    );
+    setAddPointStep('method');
   }
 
   async function openNavigationApp(app: 'apple' | 'google' | 'waze', destination: string) {
@@ -1607,7 +1603,7 @@ export default function HomeScreen() {
                 <Text style={{ color: '#789080', fontSize: 22 }}>›</Text>
               </TouchableOpacity>
             </View>
-          ) : (
+          ) : addPointStep === 'map' ? (
             <View style={{ flex: 1 }}>
               <MapView
                 ref={addPointMapRef}
@@ -1692,6 +1688,44 @@ export default function HomeScreen() {
                   </TouchableOpacity>
                 </View>
               </View>
+            </View>
+          ) : (
+            <View style={{ flex: 1, paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 30 }}>
+                <Text style={{ color: '#204B3A', fontSize: 21, fontWeight: '800' }}>Aggiungi un punto</Text>
+                <TouchableOpacity onPress={() => setAddPointStep('closed')} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#E9EFE9', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Chiudi">
+                  <Text style={{ color: '#315641', fontSize: 24, lineHeight: 27 }}>×</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={{ color: '#204B3A', fontSize: 24, fontWeight: '800', marginBottom: 8 }}>Come vuoi inserire il punto?</Text>
+              <Text style={{ color: '#789080', fontSize: 13, lineHeight: 19, marginBottom: 24 }}>La posizione è stata acquisita. Ora scegli come descrivere ciò che hai trovato.</Text>
+              <TouchableOpacity
+                onPress={() => Alert.alert('Riconoscimento con AI', 'Nel prossimo passaggio attiveremo la fotocamera e il riconoscimento automatico. La foto servirà solo per analizzare il punto e non verrà pubblicata nella sua scheda.')}
+                activeOpacity={0.8}
+                style={{ minHeight: 92, borderRadius: 18, borderWidth: 1, borderColor: '#DCE7DD', backgroundColor: '#FFFFFF', padding: 17, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 }}
+              >
+                <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 25 }}>▣</Text></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#204B3A', fontSize: 15, fontWeight: '800' }}>Usa la fotocamera</Text>
+                  <Text style={{ color: '#789080', fontSize: 11, lineHeight: 16, marginTop: 4 }}>Lascia che BIN riconosca il punto e proponga categoria e sottocategoria.</Text>
+                </View>
+                <Text style={{ color: '#789080', fontSize: 22 }}>›</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => Alert.alert('Inserimento manuale', 'Nel prossimo passaggio potrai scegliere categoria e sottocategoria e inserire le informazioni del punto.')}
+                activeOpacity={0.8}
+                style={{ minHeight: 92, borderRadius: 18, borderWidth: 1, borderColor: '#DCE7DD', backgroundColor: '#FFFFFF', padding: 17, flexDirection: 'row', alignItems: 'center', gap: 14 }}
+              >
+                <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 25 }}>✎</Text></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#204B3A', fontSize: 15, fontWeight: '800' }}>Inserisci manualmente</Text>
+                  <Text style={{ color: '#789080', fontSize: 11, lineHeight: 16, marginTop: 4 }}>Scegli tu categoria, sottocategoria e informazioni.</Text>
+                </View>
+                <Text style={{ color: '#789080', fontSize: 22 }}>›</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setAddPointStep('map')} style={{ alignSelf: 'center', padding: 14, marginTop: 14 }}>
+                <Text style={{ color: '#64806B', fontSize: 12, fontWeight: '700' }}>Torna alla posizione</Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
