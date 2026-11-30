@@ -23,6 +23,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } fro
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { testSupabaseConnection } from '../lib/supabase';
 
 
 // Tipografia BIN: caratteri di sistema nativi, familiari e leggibili su entrambe le piattaforme.
@@ -401,6 +402,23 @@ function distanceLimitMeters(distance: string) {
 }
 
 export default function HomeScreen() {
+  useEffect(() => {
+    let isMounted = true;
+
+    testSupabaseConnection().then((result) => {
+      if (isMounted) {
+        Alert.alert(
+          result.ok ? 'Supabase collegato' : 'Test Supabase',
+          result.message,
+        );
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
   const [mapRef, setMapRef] = useState<MapView | null>(null);
   const [compassHeading, setCompassHeading] = useState(0);
