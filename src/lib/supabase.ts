@@ -19,32 +19,3 @@ export const supabase = supabaseUrl && supabasePublishableKey
   : null;
 
 export const isSupabaseConfigured = supabase !== null;
-
-export async function testSupabaseConnection(): Promise<{
-  ok: boolean;
-  message: string;
-}> {
-  if (!supabase) {
-    return {
-      ok: false,
-      message: 'Configurazione Supabase non trovata. Controlla il file .env.',
-    };
-  }
-
-  const { data, error } = await supabase
-    .from('categories')
-    .select('id')
-    .limit(1);
-
-  if (error) {
-    return {
-      ok: false,
-      message: `Supabase risponde, ma la lettura del database non è riuscita: ${error.message}`,
-    };
-  }
-
-  return {
-    ok: true,
-    message: `Collegamento riuscito! Lettura della tabella categorie completata (${data.length} record restituiti).`,
-  };
-}
