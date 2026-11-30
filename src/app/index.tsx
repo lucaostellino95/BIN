@@ -437,6 +437,8 @@ export default function HomeScreen() {
     longitudeDelta: 0.008,
   });
   const [gettingAddPointLocation, setGettingAddPointLocation] = useState(false);
+  const [manualPinActive, setManualPinActive] = useState(false);
+  const addPointMapRef = useRef<MapView | null>(null);
   const [selectedReportType, setSelectedReportType] = useState('Non funziona');
   const [selectedDuplicatePointId, setSelectedDuplicatePointId] = useState<string | null>(null);
   const [selectingDuplicateOnMap, setSelectingDuplicateOnMap] = useState(false);
@@ -679,6 +681,7 @@ export default function HomeScreen() {
   function openAddPointFlow() {
     setSelectedPoint(null);
     setNewPointPosition(null);
+    setManualPinActive(false);
     setAddPointStep('location');
   }
 
@@ -710,6 +713,7 @@ export default function HomeScreen() {
         accuracy: current.coords.accuracy,
       });
       setAddPointMapRegion(nextRegion);
+      setManualPinActive(false);
       setAddPointStep('map');
     } catch {
       Alert.alert(
@@ -727,6 +731,7 @@ export default function HomeScreen() {
       longitude: 7.6869,
     };
     setNewPointPosition(null);
+    setManualPinActive(false);
     setAddPointMapRegion({
       latitude: startingPoint.latitude,
       longitude: startingPoint.longitude,
@@ -734,6 +739,27 @@ export default function HomeScreen() {
       longitudeDelta: 0.008,
     });
     setAddPointStep('map');
+  }
+
+  function recenterAddPointMapOnMe() {
+    if (!position) {
+      void chooseCurrentLocationForNewPoint();
+      return;
+    }
+    const nextRegion = {
+      latitude: position.latitude,
+      longitude: position.longitude,
+      latitudeDelta: 0.008,
+      longitudeDelta: 0.008,
+    };
+    setNewPointPosition({
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracy: position.accuracy,
+    });
+    setManualPinActive(false);
+    setAddPointMapRegion(nextRegion);
+    addPointMapRef.current?.animateToRegion(nextRegion, 500);
   }
 
   function confirmNewPointLocation() {
@@ -1584,6 +1610,7 @@ export default function HomeScreen() {
           ) : (
             <View style={{ flex: 1 }}>
               <MapView
+                ref={addPointMapRef}
                 style={StyleSheet.absoluteFill}
                 mapType={Platform.OS === 'android' ? 'none' : 'standard'}
                 initialRegion={addPointMapRegion}
@@ -1600,15 +1627,40 @@ export default function HomeScreen() {
                 />
               </MapView>
 
-              <View pointerEvents="none" style={{ position: 'absolute', top: Platform.OS === 'ios' ? 58 : 28, left: 18, right: 18, alignItems: 'center' }}>
-                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 15, paddingHorizontal: 17, paddingVertical: 12, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 7, elevation: 5 }}>
-                  <Text style={{ color: '#204B3A', fontSize: 14, fontWeight: '800' }}>Sposta la mappa sotto il mirino</Text>
-                </View>
-              </View>
+              {manualPinActive && (
+                <>
+                  <View pointerEvents="none" style={{ position: 'absolute', top: Platform.OS === 'ios' ? 58 : 28, left: 18, right: 18, alignItems: 'center' }}>
+                    <View style={{ backgroundColor: '#FFFFFF', borderRadius: 15, paddingHorizontal: 17, paddingVertical: 12, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 7, elevation: 5 }}>
+                      <Text style={{ color: '#204B3A', fontSize: 14, fontWeight: '800' }}>Sposta la mappa sotto il mirino</Text>
+                    </View>
+                  </View>
+                  <View pointerEvents="none" style={{ position: 'absolute', top: '50%', left: '50%', marginLeft: -22, marginTop: -42, alignItems: 'center' }}>
+                    <Text style={{ color: '#204B3A', fontSize: 48, fontWeight: '400', textShadowColor: '#FFFFFF', textShadowRadius: 5 }}>⌖</Text>
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#204B3A', borderWidth: 1, borderColor: '#FFFFFF', marginTop: -7 }} />
+                  </View>
+                </>
+              )}
 
-              <View pointerEvents="none" style={{ position: 'absolute', top: '50%', left: '50%', marginLeft: -22, marginTop: -42, alignItems: 'center' }}>
-                <Text style={{ color: '#204B3A', fontSize: 48, fontWeight: '400', textShadowColor: '#FFFFFF', textShadowRadius: 5 }}>⌖</Text>
-                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#204B3A', borderWidth: 1, borderColor: '#FFFFFF', marginTop: -7 }} />
+              <View style={{ position: 'absolute', right: 16, bottom: Platform.OS === 'ios' ? 205 : 185, gap: 10 }}>
+                <TouchableOpacity
+                  onPress={recenterAddPointMapOnMe}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityLabel="Torna alla mia posizione"
+                  style={[styles.actionButton, { backgroundColor: '#FFFFFF', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 5 }]}
+                >
+                  <Text style={styles.gpsArrow}>➤</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setManualPinActive((active) => !active)}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityLabel={manualPinActive ? 'Disattiva mirino manuale' : 'Centra manualmente la posizione'}
+                  accessibilityState={{ selected: manualPinActive }}
+                  style={[styles.actionButton, { backgroundColor: manualPinActive ? '#E5EEE6' : '#FFFFFF', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 5 }]}
+                >
+                  <Text style={{ color: '#315641', fontSize: 27, lineHeight: 31 }}>⌖</Text>
+                </TouchableOpacity>
               </View>
 
               <View style={{ position: 'absolute', left: 14, right: 14, bottom: Platform.OS === 'ios' ? 34 : 18, backgroundColor: '#FFFFFF', borderRadius: 22, padding: 17, shadowColor: '#173B2A', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.16, shadowRadius: 10, elevation: 9 }}>
