@@ -428,6 +428,15 @@ export default function HomeScreen() {
   const [appliedDistance, setAppliedDistance] = useState('Tutti');
   const [selectedPoint, setSelectedPoint] = useState<(DemoPoint & { latitude: number; longitude: number }) | null>(null);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map'>('closed');
+  const [newPointPosition, setNewPointPosition] = useState<{ latitude: number; longitude: number; accuracy: number | null } | null>(null);
+  const [addPointMapRegion, setAddPointMapRegion] = useState({
+    latitude: 45.0703,
+    longitude: 7.6869,
+    latitudeDelta: 0.008,
+    longitudeDelta: 0.008,
+  });
+  const [gettingAddPointLocation, setGettingAddPointLocation] = useState(false);
   const [selectedReportType, setSelectedReportType] = useState('Non funziona');
   const [selectedDuplicatePointId, setSelectedDuplicatePointId] = useState<string | null>(null);
   const [selectingDuplicateOnMap, setSelectingDuplicateOnMap] = useState(false);
@@ -665,6 +674,90 @@ export default function HomeScreen() {
 
   function showComingSoon(feature: string) {
     Alert.alert(feature, 'Questa funzione la realizziamo nel prossimo passaggio.');
+  }
+
+  function openAddPointFlow() {
+    setSelectedPoint(null);
+    setNewPointPosition(null);
+    setAddPointStep('location');
+  }
+
+  async function chooseCurrentLocationForNewPoint() {
+    setGettingAddPointLocation(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Posizione non disponibile',
+          'Per usare la tua posizione attuale, autorizza BIN ad accedere alla posizione. Puoi comunque scegliere il punto direttamente sulla mappa.'
+        );
+        return;
+      }
+
+      const current = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
+      const nextRegion = {
+        latitude: current.coords.latitude,
+        longitude: current.coords.longitude,
+        latitudeDelta: 0.008,
+        longitudeDelta: 0.008,
+      };
+
+      setNewPointPosition({
+        latitude: current.coords.latitude,
+        longitude: current.coords.longitude,
+        accuracy: current.coords.accuracy,
+      });
+      setAddPointMapRegion(nextRegion);
+      setAddPointStep('map');
+    } catch {
+      Alert.alert(
+        'Posizione non disponibile',
+        'Non siamo riusciti a ottenere la posizione GPS. Puoi scegliere il punto direttamente sulla mappa.'
+      );
+    } finally {
+      setGettingAddPointLocation(false);
+    }
+  }
+
+  function chooseMapLocationForNewPoint() {
+    const startingPoint = position ?? {
+      latitude: 45.0703,
+      longitude: 7.6869,
+    };
+    setNewPointPosition(null);
+    setAddPointMapRegion({
+      latitude: startingPoint.latitude,
+      longitude: startingPoint.longitude,
+      latitudeDelta: 0.008,
+      longitudeDelta: 0.008,
+    });
+    setAddPointStep('map');
+  }
+
+  function confirmNewPointLocation() {
+    const distanceFromGps = newPointPosition
+      ? distanceBetweenMeters(
+          newPointPosition.latitude,
+          newPointPosition.longitude,
+          addPointMapRegion.latitude,
+          addPointMapRegion.longitude
+        )
+      : null;
+
+    setNewPointPosition({
+      latitude: addPointMapRegion.latitude,
+      longitude: addPointMapRegion.longitude,
+      accuracy: distanceFromGps !== null && distanceFromGps <= 5
+        ? newPointPosition?.accuracy ?? null
+        : null,
+    });
+    setAddPointStep('closed');
+    Alert.alert(
+      'Posizione selezionata',
+      'La posizione è stata acquisita. Nel prossimo passaggio aggiungeremo la scelta tra fotocamera con riconoscimento AI e inserimento manuale.'
+    );
   }
 
   async function openNavigationApp(app: 'apple' | 'google' | 'waze', destination: string) {
@@ -1428,6 +1521,130 @@ export default function HomeScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
+      <Modal
+        visible={addPointStep !== 'closed'}
+        transparent={false}
+        animationType="slide"
+        onRequestClose={() => setAddPointStep('closed')}
+      >
+        <View style={{ flex: 1, backgroundColor: '#F5F7F4' }}>
+          {addPointStep === 'location' ? (
+            <View style={{ flex: 1, paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 30 }}>
+                <Text style={{ color: '#204B3A', fontSize: 21, fontWeight: '800' }}>Aggiungi un punto</Text>
+                <TouchableOpacity
+                  onPress={() => setAddPointStep('closed')}
+                  style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#E9EFE9', alignItems: 'center', justifyContent: 'center' }}
+                  accessibilityLabel="Chiudi"
+                >
+                  <Text style={{ color: '#315641', fontSize: 24, lineHeight: 27 }}>×</Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={{ color: '#204B3A', fontSize: 24, fontWeight: '800', marginBottom: 8 }}>
+                Dove si trova il punto?
+              </Text>
+              <Text style={{ color: '#789080', fontSize: 13, lineHeight: 19, marginBottom: 24 }}>
+                Puoi usare la posizione del telefono oppure indicare il punto direttamente sulla mappa.
+              </Text>
+
+              <TouchableOpacity
+                onPress={() => { void chooseCurrentLocationForNewPoint(); }}
+                disabled={gettingAddPointLocation}
+                activeOpacity={0.8}
+                style={{ minHeight: 86, borderRadius: 18, borderWidth: 1, borderColor: '#DCE7DD', backgroundColor: '#FFFFFF', padding: 17, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12, opacity: gettingAddPointLocation ? 0.65 : 1 }}
+              >
+                <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center' }}>
+                  {gettingAddPointLocation
+                    ? <ActivityIndicator color="#315641" />
+                    : <Text style={{ fontSize: 25 }}>⌖</Text>}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#204B3A', fontSize: 15, fontWeight: '800' }}>Utilizza la mia posizione attuale</Text>
+                  <Text style={{ color: '#789080', fontSize: 11, lineHeight: 16, marginTop: 4 }}>Acquisisci la posizione GPS e correggila prima di confermare.</Text>
+                </View>
+                <Text style={{ color: '#789080', fontSize: 22 }}>›</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={chooseMapLocationForNewPoint}
+                activeOpacity={0.8}
+                style={{ minHeight: 86, borderRadius: 18, borderWidth: 1, borderColor: '#DCE7DD', backgroundColor: '#FFFFFF', padding: 17, flexDirection: 'row', alignItems: 'center', gap: 14 }}
+              >
+                <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 25 }}>⌖</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#204B3A', fontSize: 15, fontWeight: '800' }}>Scegli il punto sulla mappa</Text>
+                  <Text style={{ color: '#789080', fontSize: 11, lineHeight: 16, marginTop: 4 }}>Sposta la mappa sotto il mirino per indicare il punto esatto.</Text>
+                </View>
+                <Text style={{ color: '#789080', fontSize: 22 }}>›</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={{ flex: 1 }}>
+              <MapView
+                style={StyleSheet.absoluteFill}
+                mapType={Platform.OS === 'android' ? 'none' : 'standard'}
+                initialRegion={addPointMapRegion}
+                onRegionChangeComplete={setAddPointMapRegion}
+                showsUserLocation={Boolean(position)}
+                showsMyLocationButton={false}
+                showsCompass={false}
+              >
+                <UrlTile
+                  urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  maximumZ={19}
+                  tileSize={256}
+                  shouldReplaceMapContent={Platform.OS === 'ios'}
+                />
+              </MapView>
+
+              <View pointerEvents="none" style={{ position: 'absolute', top: Platform.OS === 'ios' ? 58 : 28, left: 18, right: 18, alignItems: 'center' }}>
+                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 15, paddingHorizontal: 17, paddingVertical: 12, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 7, elevation: 5 }}>
+                  <Text style={{ color: '#204B3A', fontSize: 14, fontWeight: '800' }}>Sposta la mappa sotto il mirino</Text>
+                </View>
+              </View>
+
+              <View pointerEvents="none" style={{ position: 'absolute', top: '50%', left: '50%', marginLeft: -22, marginTop: -42, alignItems: 'center' }}>
+                <Text style={{ color: '#204B3A', fontSize: 48, fontWeight: '400', textShadowColor: '#FFFFFF', textShadowRadius: 5 }}>⌖</Text>
+                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#204B3A', borderWidth: 1, borderColor: '#FFFFFF', marginTop: -7 }} />
+              </View>
+
+              <View style={{ position: 'absolute', left: 14, right: 14, bottom: Platform.OS === 'ios' ? 34 : 18, backgroundColor: '#FFFFFF', borderRadius: 22, padding: 17, shadowColor: '#173B2A', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.16, shadowRadius: 10, elevation: 9 }}>
+                <Text style={{ color: '#204B3A', fontSize: 15, fontWeight: '800' }}>Posizione del punto</Text>
+                <Text style={{ color: '#789080', fontSize: 11, marginTop: 5 }}>
+                  {addPointMapRegion.latitude.toFixed(5)}, {addPointMapRegion.longitude.toFixed(5)}
+                </Text>
+                {newPointPosition?.accuracy !== null && newPointPosition?.accuracy !== undefined ? (
+                  <Text style={{ color: '#64806B', fontSize: 10, marginTop: 5 }}>
+                    Precisione GPS iniziale: circa {Math.round(newPointPosition.accuracy)} m. Puoi correggere la posizione spostando la mappa.
+                  </Text>
+                ) : (
+                  <Text style={{ color: '#789080', fontSize: 10, marginTop: 5 }}>
+                    Posizione scelta manualmente sulla mappa.
+                  </Text>
+                )}
+                <View style={{ flexDirection: 'row', gap: 9, marginTop: 14 }}>
+                  <TouchableOpacity
+                    onPress={() => setAddPointStep('location')}
+                    style={{ flex: 1, height: 46, borderRadius: 13, backgroundColor: '#F1F5F1', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: '#315641', fontSize: 12, fontWeight: '700' }}>Indietro</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={confirmNewPointLocation}
+                    style={{ flex: 1.5, height: 46, borderRadius: 13, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Conferma posizione</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
+
       {!selectedPoint && (
         <View
           style={[
@@ -1449,7 +1666,7 @@ export default function HomeScreen() {
 
           <TouchableOpacity
             style={styles.addButton}
-            onPress={() => showComingSoon('Aggiungi una segnalazione')}
+            onPress={openAddPointFlow}
             activeOpacity={0.75}
             accessibilityLabel="Aggiungi una segnalazione"
           >
