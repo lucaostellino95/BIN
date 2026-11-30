@@ -690,6 +690,7 @@ export default function HomeScreen() {
 
   function openAddPointFlow() {
     setSelectedPoint(null);
+    setNewPointPhotoUri(null);
     setNewPointPosition(null);
     setManualPinActive(false);
     setAddPointStep('location');
@@ -788,6 +789,7 @@ export default function HomeScreen() {
   }
 
   async function launchPointCamera() {
+    setNewPointPhotoUri(null);
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
