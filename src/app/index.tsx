@@ -43,6 +43,15 @@ function Text({ style, ...props }: TextProps) {
 
 const CATEGORIES = [
   {
+    id: 'acqua',
+    label: 'Acqua',
+    icon: '💧',
+    subcategories: [
+      { id: 'fontanelle', label: 'Fontanelle' },
+      { id: 'chioschi-acqua', label: "Chioschi dell'acqua" },
+    ],
+  },
+  {
     id: 'servizi',
     label: 'Servizi',
     icon: '🗑️',
@@ -50,15 +59,11 @@ const CATEGORIES = [
       { id: 'cestini', label: 'Cestini' },
       { id: 'bagni-pubblici', label: 'Bagni pubblici' },
       { id: 'docce-pubbliche', label: 'Docce pubbliche' },
-    ],
-  },
-  {
-    id: 'acqua',
-    label: 'Acqua',
-    icon: '💧',
-    subcategories: [
-      { id: 'fontanelle', label: 'Fontanelle' },
-      { id: 'chioschi-acqua', label: "Chioschi dell'acqua" },
+      { id: 'parcheggi-gratuiti', label: 'Parcheggi gratuiti' },
+      { id: 'parcheggi-pagamento', label: 'Parcheggi a pagamento' },
+      { id: 'dae', label: 'DAE' },
+      { id: 'primo-soccorso', label: 'Primo soccorso' },
+      { id: 'dispositivi-emergenza', label: 'Dispositivi di emergenza' },
     ],
   },
   {
@@ -73,6 +78,17 @@ const CATEGORIES = [
     ],
   },
   {
+    id: 'comfort',
+    label: 'Comfort',
+    icon: '🌳',
+    subcategories: [
+      { id: 'panchine', label: 'Panchine' },
+      { id: 'tavoli', label: 'Tavoli' },
+      { id: 'picnic', label: 'Aree picnic' },
+      { id: 'giochi', label: 'Aree giochi' },
+    ],
+  },
+  {
     id: 'animali',
     label: 'Animali',
     icon: '🐾',
@@ -83,34 +99,11 @@ const CATEGORIES = [
     ],
   },
   {
-    id: 'mobilita',
-    label: 'Mobilità',
-    icon: '🚲',
+    id: 'attivita',
+    label: 'Attività',
+    icon: '⚽',
     subcategories: [
-      { id: 'parcheggi-gratuiti', label: 'Parcheggi gratuiti' },
-      { id: 'parcheggi-pagamento', label: 'Parcheggi a pagamento' },
-    ],
-  },
-  {
-    id: 'verde',
-    label: 'Verde e tempo libero',
-    icon: '🌳',
-    subcategories: [
-      { id: 'panchine', label: 'Panchine' },
-      { id: 'tavoli', label: 'Tavoli' },
-      { id: 'picnic', label: 'Aree picnic' },
-      { id: 'giochi', label: 'Aree giochi' },
       { id: 'sport', label: 'Sport' },
-    ],
-  },
-  {
-    id: 'emergenza',
-    label: 'Emergenza e sicurezza',
-    icon: '🚨',
-    subcategories: [
-      { id: 'dae', label: 'DAE' },
-      { id: 'primo-soccorso', label: 'Primo soccorso' },
-      { id: 'dispositivi-emergenza', label: 'Dispositivi di emergenza' },
     ],
   },
 ];
