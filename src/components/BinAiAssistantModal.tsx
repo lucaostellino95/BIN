@@ -177,6 +177,21 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
                 <Text style={{ color: '#204B3A', fontSize: 19, fontWeight: '900' }}>BIN AI</Text>
                 <Text style={{ color: '#789080', fontSize: 11, marginTop: 3 }}>Il tuo assistente sulla mappa</Text>
               </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setInput('');
+                  setMessages([{
+                    id: 'welcome',
+                    role: 'assistant',
+                    text: 'Ciao! Sono BIN AI 🤖\\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
+                  }]);
+                }}
+                accessibilityLabel="Nuova ricerca"
+                activeOpacity={0.75}
+                style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 12, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center', marginRight: 7 }}
+              >
+                <Text style={{ color: '#315641', fontSize: 10, fontWeight: '800' }}>＋ Nuova ricerca</Text>
+              </TouchableOpacity>
               <TouchableOpacity onPress={onClose} accessibilityLabel="Chiudi BIN AI" style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#EFF4EF', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: '#315641', fontSize: 25, lineHeight: 28 }}>×</Text>
               </TouchableOpacity>
@@ -184,22 +199,6 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
           </View>
 
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
-            {messages.length > 1 ? (
-              <TouchableOpacity
-                onPress={() => {
-                  setInput('');
-                  setMessages([{
-                    id: 'welcome',
-                    role: 'assistant',
-                    text: 'Ciao! Sono BIN AI 🤖\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
-                  }]);
-                }}
-                activeOpacity={0.75}
-                style={{ alignSelf: 'flex-start', marginBottom: 14, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 18, backgroundColor: '#EAF2EB', borderWidth: 1, borderColor: '#DCE7DD' }}
-              >
-                <Text style={{ color: '#315641', fontSize: 11, fontWeight: '800' }}>← Torna alle richieste iniziali</Text>
-              </TouchableOpacity>
-            ) : null}
             {messages.map((message) => (
               <View key={message.id} style={{ alignSelf: message.role === 'user' ? 'flex-end' : 'stretch', maxWidth: message.role === 'user' ? '88%' : '100%', marginBottom: 12 }}>
                 <View style={{ backgroundColor: message.role === 'user' ? '#204B3A' : '#FFFFFF', borderRadius: 17, borderTopRightRadius: message.role === 'user' ? 5 : 17, borderTopLeftRadius: message.role === 'assistant' ? 5 : 17, paddingHorizontal: 14, paddingVertical: 12, borderWidth: message.role === 'assistant' ? 1 : 0, borderColor: '#E7EEE7' }}>
