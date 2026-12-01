@@ -1208,13 +1208,18 @@ export default function HomeScreen() {
 
       const details = reportDetails.trim();
       if (selectedReportType === 'È un duplicato?') {
-        const { error } = await client.from('duplicate_reports').insert({
-          point_id: selectedPoint.id,
-          suspected_duplicate_point_id: selectedDuplicatePointId,
-          reporter_id: user.id,
-          explanation: details || null,
-        });
+        const { data: insertedReport, error } = await client
+          .from('duplicate_reports')
+          .insert({
+            point_id: selectedPoint.id,
+            suspected_duplicate_point_id: selectedDuplicatePointId,
+            reporter_id: user.id,
+            explanation: details || null,
+          })
+          .select('id')
+          .single();
         if (error) throw error;
+        if (!insertedReport?.id) throw new Error('Il database non ha confermato il salvataggio della segnalazione.');
       } else {
         const contributionType = selectedReportType === 'Informazioni errate'
           ? 'information_correction'
@@ -1226,14 +1231,19 @@ export default function HomeScreen() {
           : selectedReportType === 'È danneggiato'
             ? 'limited'
             : null;
-        const { error } = await client.from('point_contributions').insert({
-          point_id: selectedPoint.id,
-          user_id: user.id,
-          contribution_type: contributionType,
-          proposed_operational_status: proposedStatus,
-          details: { report_type: selectedReportType, message: details },
-        });
+        const { data: insertedContribution, error } = await client
+          .from('point_contributions')
+          .insert({
+            point_id: selectedPoint.id,
+            user_id: user.id,
+            contribution_type: contributionType,
+            proposed_operational_status: proposedStatus,
+            details: { report_type: selectedReportType, message: details },
+          })
+          .select('id')
+          .single();
         if (error) throw error;
+        if (!insertedContribution?.id) throw new Error('Il database non ha confermato il salvataggio del contributo.');
       }
 
       const relatedPoint = customPoints.find((point) => point.id === selectedDuplicatePointId);
