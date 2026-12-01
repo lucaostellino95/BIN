@@ -8,6 +8,7 @@ type SettingsModalProps = {
   onAccountPress: () => void;
   onActivityPress: () => void;
   pushEnabled: boolean | null;
+  pushReady: boolean;
   pushBusy: boolean;
   onPushToggle: (enabled: boolean) => void;
 };
@@ -15,7 +16,7 @@ type InfoPage = 'privacy' | 'about' | 'notifications' | null;
 
 const FONT_FAMILY = Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' });
 
-export default function SettingsModal({ visible, onClose, onAccountPress, onActivityPress, pushEnabled, pushBusy, onPushToggle }: SettingsModalProps) {
+export default function SettingsModal({ visible, onClose, onAccountPress, onActivityPress, pushEnabled, pushReady, pushBusy, onPushToggle }: SettingsModalProps) {
   const [infoPage, setInfoPage] = useState<InfoPage>(null);
 
   function closeSettings() {
@@ -116,12 +117,12 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
                 <View style={styles.pushSettingCard}>
                   <View style={styles.pushSettingCopy}>
                     <Text style={styles.pushSettingTitle}>Notifiche push</Text>
-                    <Text style={styles.pushSettingSubtitle}>{pushBusy ? 'Aggiornamento in corso…' : pushEnabled === null ? 'Accedi a BIN per gestire le notifiche.' : pushEnabled ? 'Attive: riceverai gli avvisi anche quando BIN è chiusa.' : 'Disattivate: continuerai a trovare gli avvisi dentro BIN.'}</Text>
+                    <Text style={styles.pushSettingSubtitle}>{pushBusy ? 'Aggiornamento in corso…' : !pushReady ? 'In preparazione: le notifiche push saranno attivabili con una build nativa di BIN.' : pushEnabled === null ? 'Accedi a BIN per gestire le notifiche.' : pushEnabled ? 'Attive: riceverai gli avvisi anche quando BIN è chiusa.' : 'Disattivate: continuerai a trovare gli avvisi dentro BIN.'}</Text>
                   </View>
                   <Switch
                     value={pushEnabled === true}
                     onValueChange={onPushToggle}
-                    disabled={pushBusy || pushEnabled === null}
+                    disabled={pushBusy || pushEnabled === null || !pushReady}
                     trackColor={{ false: '#D8E0D9', true: '#8DB69A' }}
                     thumbColor={pushEnabled ? '#204B3A' : '#FFFFFF'}
                     accessibilityLabel="Attiva o disattiva le notifiche push"
