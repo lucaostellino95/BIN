@@ -163,7 +163,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, contextP
         typeof data.title === 'string' ? `Oggetto riconosciuto: ${data.title}.` : '',
         typeof data.description === 'string' ? `Dettagli visibili: ${data.description}.` : '',
         'Aiutami ora a descrivere il problema relativo al punto. Non dare per certo un guasto se non è chiaramente visibile: fammi una domanda se serve.',
-      ].filter(Boolean).join(' ');
+      ].filter(Boolean).join(' ').slice(0, 480);
       setMessages((current) => [...current, {
         id: `photo-${Date.now()}`,
         role: 'assistant',
