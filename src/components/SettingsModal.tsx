@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import BinAiMascot from './BinAiMascot';
 
 type SettingsModalProps = {
   visible: boolean;
@@ -91,7 +92,7 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
 
             <Text style={styles.sectionTitle}>INFORMAZIONI</Text>
             <TouchableOpacity style={styles.row} onPress={() => setInfoPage('privacy')} activeOpacity={0.75} accessibilityRole="button">
-              <View style={styles.iconBox}><Text style={styles.rowIcon}>◈</Text></View>
+              <View style={styles.iconBox}><BinAiMascot width={29} height={35} /></View>
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>Privacy e riconoscimento AI</Text>
                 <Text style={styles.rowSubtitle}>Come vengono trattate le foto e i dati</Text>
@@ -136,6 +137,9 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
               </>
             ) : infoPage === 'privacy' ? (
               <>
+                <View style={{ alignItems: 'center', marginBottom: 8 }}>
+                  <BinAiMascot width={108} height={130} />
+                </View>
                 <Text style={styles.infoHeading}>Riconoscimento con intelligenza artificiale</Text>
                 <Text style={styles.infoText}>Quando scegli di riconoscere una foto con AI, BIN ti chiede prima un consenso esplicito. Solo dopo la conferma l’immagine viene inviata temporaneamente a Google Gemini per suggerire la categoria e la sottocategoria del punto.</Text>
                 <Text style={styles.infoText}>Con il piano gratuito di Gemini, Google può utilizzare i contenuti inviati per migliorare i propri servizi. Puoi sempre scegliere di proseguire manualmente senza inviare la foto.</Text>
