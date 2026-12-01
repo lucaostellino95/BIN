@@ -2519,7 +2519,9 @@ export default function HomeScreen() {
                 activeOpacity={0.8}
                 style={{ minHeight: 92, borderRadius: 18, borderWidth: 1, borderColor: '#DCE7DD', backgroundColor: '#FFFFFF', padding: 17, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 12 }}
               >
-                <View style={{ width: 48, height: 48, borderRadius: 15, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 25 }}>▣</Text></View>
+                <View style={{ width: 54, height: 60, alignItems: 'center', justifyContent: 'center' }}>
+                  <BinAiMascot width={46} height={56} />
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: '#204B3A', fontSize: 15, fontWeight: '800' }}>Usa la fotocamera</Text>
                   <Text style={{ color: '#789080', fontSize: 11, lineHeight: 16, marginTop: 4 }}>Lascia che BIN riconosca il punto e proponga categoria e sottocategoria.</Text>
