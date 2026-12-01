@@ -137,7 +137,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
       return searchWords.length > 0 && searchWords.some((word) => searchable.includes(word));
     });
 
-    const radiusMatch = normalized.match(/(?:entro|nel raggio di|raggio di|nel raggio|fino a|a circa|a)\\s*(\\d+(?:[.,]\\d+)?)\\s*(km|chilometri|chilometro|m|metri|metro)\\b/);
+    const radiusMatch = normalized.match(/(?:entro|nel raggio di|raggio di|nel raggio|fino a|a circa|a)\s*(\d+(?:[.,]\d+)?)\s*(km|chilometri|chilometro|m|metri|metro)\b/);
     const requestedRadiusMeters = radiusMatch
       ? Number(radiusMatch[1].replace(',', '.')) * (/^(m|metri|metro)$/.test(radiusMatch[2]) ? 1 : 1000)
       : null;
