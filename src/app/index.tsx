@@ -460,6 +460,7 @@ export default function HomeScreen() {
   const [appliedSubcategories, setAppliedSubcategories] = useState<string[] | null>(null);
   const [appliedDistance, setAppliedDistance] = useState('Tutti');
   const [selectedPoint, setSelectedPoint] = useState<(DemoPoint & { latitude: number; longitude: number }) | null>(null);
+  const [binAiContextPoint, setBinAiContextPoint] = useState<(DemoPoint & { latitude: number; longitude: number }) | null>(null);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportSuccessMessage, setReportSuccessMessage] = useState<string | null>(null);
   const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method' | 'manual' | 'cameraInfo' | 'cameraResult'>('closed');
@@ -1672,7 +1673,8 @@ export default function HomeScreen() {
       />
       <BinAiAssistantModal
         visible={binAiOpen}
-        onClose={() => { setBinAiHighlightedPointIds(null); setBinAiOpen(false); }}
+        contextPoint={binAiContextPoint}
+        onClose={() => { setBinAiHighlightedPointIds(null); setBinAiContextPoint(null); setBinAiOpen(false); }}
         onResultsChange={(pointIds, matchingPoints = []) => {
           setBinAiHighlightedPointIds(pointIds);
           if (pointIds === null) return;
@@ -2242,6 +2244,25 @@ export default function HomeScreen() {
                 <>
                 <Text style={styles.reportModalTitle}>Contribuisci</Text>
                 <Text style={styles.reportModalSubtitle}>{selectedPoint?.title}</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (!selectedPoint) return;
+                    setBinAiContextPoint(selectedPoint);
+                    setReportModalOpen(false);
+                    setBinAiOpen(true);
+                  }}
+                  activeOpacity={0.8}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 11, marginBottom: 10, borderRadius: 15, backgroundColor: '#EDF4EE', borderWidth: 1, borderColor: '#DCE8DD' }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Chiedi aiuto a BIN AI per questa segnalazione"
+                >
+                  <BinAiMascot width={38} height={46} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#204B3A', fontSize: 12, fontWeight: '800' }}>Vuoi una mano? Chiedi a BIN AI</Text>
+                    <Text style={{ color: '#64806B', fontSize: 10, lineHeight: 15, marginTop: 3 }}>Descrivi il problema oppure scatta o scegli una foto.</Text>
+                  </View>
+                  <Text style={{ color: '#315641', fontSize: 20, fontWeight: '700' }}>›</Text>
+                </TouchableOpacity>
                 <ScrollView
                   style={styles.reportModalScroll}
                   contentContainerStyle={styles.reportModalScrollContent}
