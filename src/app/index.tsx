@@ -433,6 +433,7 @@ export default function HomeScreen() {
   const [appliedDistance, setAppliedDistance] = useState('Tutti');
   const [selectedPoint, setSelectedPoint] = useState<(DemoPoint & { latitude: number; longitude: number }) | null>(null);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportSuccessMessage, setReportSuccessMessage] = useState<string | null>(null);
   const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method' | 'manual' | 'cameraInfo' | 'cameraResult'>('closed');
   const [customPoints, setCustomPoints] = useState<Array<DemoPoint & { latitude: number; longitude: number }>>([]);
   const [savingPoint, setSavingPoint] = useState(false);
@@ -1243,13 +1244,12 @@ export default function HomeScreen() {
       setSelectedReportType('Non funziona');
       setSelectedDuplicatePointId(null);
       setReportDetails('');
-      Alert.alert(
-        'Segnalazione registrata',
+      setReportSuccessMessage(
         selectedReportType === 'È un duplicato?'
           ? 'Grazie! La segnalazione è stata salvata e sarà sottoposta a verifica. Nessuno dei due punti viene eliminato automaticamente.'
           : 'Grazie! La segnalazione è stata salvata nel tuo account e aggiunta alla coda di verifica. Il punto non viene modificato automaticamente.',
-        [{ text: 'OK', onPress: () => setReportModalOpen(false) }],
       );
+      setReportModalOpen(false);
     } catch (error) {
       Alert.alert('Invio non riuscito', error instanceof Error ? error.message : 'Non è stato possibile salvare la segnalazione. Riprova.');
     }
@@ -1915,6 +1915,12 @@ export default function HomeScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => setReportModalOpen(false)}
+        onDismiss={() => {
+          if (reportSuccessMessage) {
+            Alert.alert('Segnalazione registrata', reportSuccessMessage);
+            setReportSuccessMessage(null);
+          }
+        }}
       >
         <KeyboardAvoidingView
           style={styles.reportKeyboardAvoiding}
