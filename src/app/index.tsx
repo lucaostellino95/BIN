@@ -458,6 +458,10 @@ export default function HomeScreen() {
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false);
   const markerPressRef = useRef(false);
   const [pointSheetExpanded, setPointSheetExpanded] = useState(false);
+  const [gpsMarkerScreenPosition, setGpsMarkerScreenPosition] = useState<{ x: number; y: number } | null>(null);
+  const gpsProjectionPendingRef = useRef(false);
+  const gpsProjectionQueuedRef = useRef(false);
+  const lastGpsProjectionAtRef = useRef(0);
   const { width, height } = useWindowDimensions();
   const isCompactIphone = Platform.OS === 'ios' && width < 600;
 
@@ -727,6 +731,44 @@ export default function HomeScreen() {
         }
       });
   }
+
+  async function syncGpsMarkerPosition(force = false) {
+    if (!mapRef || !position) {
+      setGpsMarkerScreenPosition(null);
+      return;
+    }
+
+    if (gpsProjectionPendingRef.current) {
+      gpsProjectionQueuedRef.current = true;
+      return;
+    }
+
+    const now = Date.now();
+    if (!force && now - lastGpsProjectionAtRef.current < 60) return;
+
+    gpsProjectionPendingRef.current = true;
+    lastGpsProjectionAtRef.current = now;
+
+    try {
+      const point = await mapRef.pointForCoordinate({
+        latitude: position.latitude,
+        longitude: position.longitude,
+      });
+      setGpsMarkerScreenPosition(point);
+    } catch {
+      setGpsMarkerScreenPosition(null);
+    } finally {
+      gpsProjectionPendingRef.current = false;
+      if (gpsProjectionQueuedRef.current) {
+        gpsProjectionQueuedRef.current = false;
+        syncGpsMarkerPosition(true);
+      }
+    }
+  }
+
+  useEffect(() => {
+    syncGpsMarkerPosition(true);
+  }, [mapRef, position?.latitude, position?.longitude]);
 
   function openPointCard(point: DemoPoint & { latitude: number; longitude: number }) {
     setSelectedPoint(point);
@@ -1266,12 +1308,18 @@ export default function HomeScreen() {
             latitudeDelta: 0.008,
             longitudeDelta: 0.008,
           }}
-          showsUserLocation
+          showsUserLocation={false}
           showsMyLocationButton={false}
           showsCompass={false}
           onPress={handleMapTap}
-          onRegionChange={() => syncCompassWithMap()}
-          onRegionChangeComplete={() => syncCompassWithMap(true)}
+          onRegionChange={() => {
+            syncCompassWithMap();
+            syncGpsMarkerPosition();
+          }}
+          onRegionChangeComplete={() => {
+            syncCompassWithMap(true);
+            syncGpsMarkerPosition(true);
+          }}
         >
           <UrlTile
             urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -1315,6 +1363,22 @@ export default function HomeScreen() {
               ? 'Autorizza BIN ad accedere alla posizione'
               : 'Sto cercando la tua posizione GPS...'}
           </Text>
+        </View>
+      )}
+
+      {gpsMarkerScreenPosition && position && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.gpsMarkerOverlay,
+            {
+              left: gpsMarkerScreenPosition.x - 10,
+              top: gpsMarkerScreenPosition.y - 10,
+            },
+          ]}
+          accessibilityLabel="La tua posizione GPS"
+        >
+          <View style={styles.gpsMarkerDot} />
         </View>
       )}
 
@@ -2430,6 +2494,27 @@ const styles = StyleSheet.create({
   },
   map: {
     ...StyleSheet.absoluteFill,
+  },
+  gpsMarkerOverlay: {
+    position: 'absolute',
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
+    elevation: 20,
+  },
+  gpsMarkerDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#2585F5',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOpacity: 0.28,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
   },
   loading: {
     flex: 1,
