@@ -184,6 +184,22 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
           </View>
 
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
+            {messages.length > 1 ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setInput('');
+                  setMessages([{
+                    id: 'welcome',
+                    role: 'assistant',
+                    text: 'Ciao! Sono BIN AI 🤖\\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
+                  }]);
+                }}
+                activeOpacity={0.75}
+                style={{ alignSelf: 'flex-start', marginBottom: 14, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 18, backgroundColor: '#EAF2EB', borderWidth: 1, borderColor: '#DCE7DD' }}
+              >
+                <Text style={{ color: '#315641', fontSize: 11, fontWeight: '800' }}>← Torna alle richieste iniziali</Text>
+              </TouchableOpacity>
+            ) : null}
             {messages.map((message) => (
               <View key={message.id} style={{ alignSelf: message.role === 'user' ? 'flex-end' : 'stretch', maxWidth: message.role === 'user' ? '88%' : '100%', marginBottom: 12 }}>
                 <View style={{ backgroundColor: message.role === 'user' ? '#204B3A' : '#FFFFFF', borderRadius: 17, borderTopRightRadius: message.role === 'user' ? 5 : 17, borderTopLeftRadius: message.role === 'assistant' ? 5 : 17, paddingHorizontal: 14, paddingVertical: 12, borderWidth: message.role === 'assistant' ? 1 : 0, borderColor: '#E7EEE7' }}>
