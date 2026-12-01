@@ -17,6 +17,7 @@ import {
   ActivityIndicator,
   useWindowDimensions,
   ScrollView,
+  useColorScheme,
 } from 'react-native';
 import MapView, { Marker, UrlTile } from 'react-native-maps';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
@@ -406,8 +407,19 @@ function distanceLimitMeters(distance: string) {
 export default function HomeScreen() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [mapAppearance, setMapAppearance] = useState<'auto' | 'day' | 'night'>('auto');
+  const systemColorScheme = useColorScheme();
+  const effectiveMapAppearance = mapAppearance === 'auto' ? (systemColorScheme === 'dark' ? 'night' : 'day') : mapAppearance;
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
   const positionRef = useRef<Location.LocationObjectCoords | null>(position);
+  useEffect(() => {
+    AsyncStorage.getItem('bin_map_appearance').then((value) => {
+      if (value === 'auto' || value === 'day' || value === 'night') setMapAppearance(value);
+    }).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    AsyncStorage.setItem('bin_map_appearance', mapAppearance).catch(() => undefined);
+  }, [mapAppearance]);
   positionRef.current = position;
   const [mapRef, setMapRef] = useState<MapView | null>(null);
   const [compassHeading, setCompassHeading] = useState(0);
@@ -1281,7 +1293,13 @@ export default function HomeScreen() {
           onRegionChangeComplete={() => syncCompassWithMap(true)}
         >
           <UrlTile
-            urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            urlTemplate={
+              effectiveMapAppearance === 'night'
+                ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+                : effectiveMapAppearance === 'day'
+                  ? 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+                  : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+            }
             maximumZ={19}
             tileSize={256}
             shouldReplaceMapContent={Platform.OS === 'ios'}
@@ -1367,6 +1385,8 @@ export default function HomeScreen() {
         visible={settingsModalOpen}
         onClose={() => setSettingsModalOpen(false)}
         onAccountPress={() => setAccountModalOpen(true)}
+        mapAppearance={mapAppearance}
+        onMapAppearanceChange={setMapAppearance}
       />
 
       <AuthModal
