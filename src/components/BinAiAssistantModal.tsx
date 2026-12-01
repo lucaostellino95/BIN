@@ -39,6 +39,7 @@ type Props = {
   position: Coordinates;
   onOpenPoint: (point: BinAiPoint) => void;
   onAddPoint: () => void;
+  onResultsChange: (pointIds: string[]) => void;
 };
 
 const CATEGORIES = [
@@ -82,7 +83,7 @@ function categoryLabel(point: BinAiPoint) {
     ?? point.subcategoryId.replace(/-/g, ' ');
 }
 
-export default function BinAiAssistantModal({ visible, onClose, points, position, onOpenPoint, onAddPoint }: Props) {
+export default function BinAiAssistantModal({ visible, onClose, points, position, onOpenPoint, onAddPoint, onResultsChange }: Props) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -129,10 +130,13 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
       return searchWords.length > 0 && searchWords.some((word) => searchable.includes(word));
     });
 
+    const extendedRange = Boolean(matchedCategory && matchedCategory.ids.some((id) => id === 'aree-cani' || id.startsWith('parcheggi-')));
+    const searchRadius = extendedRange ? 50000 : 5000;
+
     if (position) {
       matches = matches
         .map((point) => ({ point, distance: distanceMeters(position, point) }))
-        .filter((item) => item.distance <= (isExplore ? 2000 : 5000))
+        .filter((item) => item.distance <= (isExplore ? 2000 : searchRadius))
         .sort((a, b) => a.distance - b.distance)
         .map((item) => item.point);
     }
@@ -151,13 +155,15 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
         .map((item) => item.point);
     } else if (matchedCategory) {
       response = matches.length
-        ? `Ho cercato ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti presenti in BIN${position ? ' entro 5 km da te' : ''}. Ecco cosa risulta:`
-        : `Al momento non trovo ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti caricati${position ? ' entro 5 km dalla tua posizione' : ''}. Puoi provare un’altra categoria oppure aiutare la community ad aggiungerne uno.`;
+        ? `Ho cercato ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti presenti in BIN${position ? (extendedRange ? ' entro 50 km da te' : ' entro 5 km da te') : ''}. Ecco cosa risulta:`
+        : `Al momento non trovo ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti caricati${position ? (extendedRange ? ' entro 50 km dalla tua posizione' : ' entro 5 km dalla tua posizione') : ''}. Puoi provare un’altra categoria oppure aiutare la community ad aggiungerne uno.`;
     } else {
       response = matches.length
         ? 'Ho trovato questi punti che potrebbero corrispondere alla tua richiesta:'
         : 'Non ho individuato con certezza il servizio che cerchi. Prova a scrivere, per esempio, “fontanella”, “bagno pubblico”, “parcheggio” oppure “area cani”.';
     }
+
+    onResultsChange(matches.map((point) => point.id));
 
     setMessages((current) => [...current, {
       id: `assistant-${Date.now()}-reply`,
@@ -183,6 +189,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
                 onPress={() => {
                   Keyboard.dismiss();
                   setInput('');
+                  onResultsChange([]);
                   setMessages([{
                     id: 'welcome',
                     role: 'assistant',
