@@ -34,6 +34,10 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
   const [savingProfile, setSavingProfile] = useState(false);
   const [accountCreatedAt, setAccountCreatedAt] = useState<string | null>(null);
   const [emailVerified, setEmailVerified] = useState(false);
+  const [accountAction, setAccountAction] = useState<'none' | 'email' | 'password'>('none');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [notice, setNotice] = useState('');
   const [recoveryVisible, setRecoveryVisible] = useState(false);
 
@@ -275,6 +279,68 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
     }
   }
 
+  async function requestEmailChange() {
+    const client = supabase;
+    if (!client) {
+      setNotice('Configurazione Supabase non disponibile.');
+      return;
+    }
+    const cleanEmail = newEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setNotice('Inserisci un indirizzo email valido.');
+      return;
+    }
+    if (cleanEmail === userEmail?.toLowerCase()) {
+      setNotice('Questo è già l’indirizzo email del tuo account.');
+      return;
+    }
+
+    setLoading(true);
+    setNotice('');
+    try {
+      const { error } = await client.auth.updateUser({ email: cleanEmail });
+      if (error) throw error;
+      setAccountAction('none');
+      setNewEmail('');
+      setNotice(`Richiesta inviata! Ti abbiamo mandato un’email a ${cleanEmail} per confermare il nuovo indirizzo. Per sicurezza, potrebbe essere richiesta una conferma anche all’indirizzo attuale. Fino al completamento della verifica continuerai a usare l’email attuale.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non è stato possibile avviare il cambio email. Riprova.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function changeAccountPassword() {
+    const client = supabase;
+    if (!client) {
+      setNotice('Configurazione Supabase non disponibile.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setNotice('La nuova password deve contenere almeno 8 caratteri.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setNotice('Le due password non coincidono.');
+      return;
+    }
+
+    setLoading(true);
+    setNotice('');
+    try {
+      const { error } = await client.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setAccountAction('none');
+      setNotice('Password modificata correttamente. Da ora usa la nuova password per accedere a BIN.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non è stato possibile modificare la password. Riprova.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function sendPasswordRecovery() {
     if (!supabase) {
       setNotice('Configurazione Supabase non disponibile. Controlla il file .env.');
@@ -417,6 +483,84 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
                     </View>
                   )}
                   <Text style={styles.helper}>Questo nome potrà essere mostrato agli altri utenti insieme ai tuoi contributi su BIN.</Text>
+
+                  <Text style={styles.accountSectionTitle}>SICUREZZA E ACCESSO</Text>
+                  <View style={styles.accountActionList}>
+                    <TouchableOpacity
+                      style={styles.accountActionRow}
+                      onPress={() => { setAccountAction(accountAction === 'email' ? 'none' : 'email'); setNotice(''); }}
+                      disabled={loading}
+                    >
+                      <View style={styles.accountActionCopy}>
+                        <Text style={styles.accountActionTitle}>Modifica indirizzo email</Text>
+                        <Text style={styles.accountActionSubtitle}>Conferma il nuovo indirizzo tramite email</Text>
+                      </View>
+                      <Text style={styles.chevron}>›</Text>
+                    </TouchableOpacity>
+                    {accountAction === 'email' && (
+                      <View style={styles.accountForm}>
+                        <Text style={styles.label}>Nuovo indirizzo email</Text>
+                        <TextInput
+                          value={newEmail}
+                          onChangeText={setNewEmail}
+                          placeholder="nuova@email.com"
+                          placeholderTextColor="#91A398"
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="email"
+                          style={styles.input}
+                        />
+                        <Text style={styles.helper}>Ti invieremo un link per confermare la modifica. Potrebbe essere necessaria anche una conferma al vecchio indirizzo.</Text>
+                        <TouchableOpacity style={styles.primaryButton} onPress={requestEmailChange} disabled={loading}>
+                          {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>Invia richiesta</Text>}
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                    <TouchableOpacity
+                      style={styles.accountActionRow}
+                      onPress={() => { setAccountAction(accountAction === 'password' ? 'none' : 'password'); setNotice(''); }}
+                      disabled={loading}
+                    >
+                      <View style={styles.accountActionCopy}>
+                        <Text style={styles.accountActionTitle}>Cambia password</Text>
+                        <Text style={styles.accountActionSubtitle}>Scegli una nuova password per BIN</Text>
+                      </View>
+                      <Text style={styles.chevron}>›</Text>
+                    </TouchableOpacity>
+                    {accountAction === 'password' && (
+                      <View style={styles.accountForm}>
+                        <Text style={styles.label}>Nuova password</Text>
+                        <TextInput
+                          value={newPassword}
+                          onChangeText={setNewPassword}
+                          placeholder="Almeno 8 caratteri"
+                          placeholderTextColor="#91A398"
+                          secureTextEntry
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="new-password"
+                          style={styles.input}
+                        />
+                        <Text style={[styles.label, { marginTop: 12 }]}>Conferma nuova password</Text>
+                        <TextInput
+                          value={confirmNewPassword}
+                          onChangeText={setConfirmNewPassword}
+                          placeholder="Ripeti la nuova password"
+                          placeholderTextColor="#91A398"
+                          secureTextEntry
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          autoComplete="new-password"
+                          style={styles.input}
+                        />
+                        <TouchableOpacity style={styles.primaryButton} onPress={changeAccountPassword} disabled={loading}>
+                          {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>Salva nuova password</Text>}
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+
                   <TouchableOpacity style={styles.primaryButton} onPress={signOut} disabled={loading}>
                     {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>Esci dall’account</Text>}
                   </TouchableOpacity>
@@ -626,4 +770,10 @@ const styles = StyleSheet.create({
   secondaryButton: { flex: 1, borderWidth: 1, borderColor: '#DCE7DE', borderRadius: 13, paddingVertical: 13, alignItems: 'center' },
   secondaryButtonText: { color: '#47745A', fontSize: 13, fontWeight: '700' },
   saveProfileButton: { flex: 1, backgroundColor: '#204B3A', borderRadius: 13, paddingVertical: 13, alignItems: 'center' },
+  accountActionList: { backgroundColor: '#F3F7F3', borderRadius: 15, paddingHorizontal: 13, marginBottom: 16 },
+  accountActionRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#DCE7DE' },
+  accountActionCopy: { flex: 1, paddingVertical: 10 },
+  accountActionTitle: { color: '#315641', fontSize: 13, fontWeight: '800' },
+  accountActionSubtitle: { color: '#829087', fontSize: 10, marginTop: 4 },
+  accountForm: { paddingVertical: 13, paddingBottom: 16 },
 });
