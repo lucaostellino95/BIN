@@ -61,7 +61,7 @@ export default function NotificationCenterModal({ visible, onClose, onUnreadCoun
 
   useEffect(() => {
     if (!visible || !supabase) return;
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
     let active = true;
     void supabase.auth.getUser().then(({ data }) => {
       if (!active || !data.user) return;
