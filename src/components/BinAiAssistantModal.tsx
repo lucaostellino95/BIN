@@ -39,7 +39,7 @@ type Props = {
   position: Coordinates;
   onOpenPoint: (point: BinAiPoint) => void;
   onAddPoint: () => void;
-  onResultsChange: (pointIds: string[]) => void;
+  onResultsChange: (pointIds: string[] | null) => void;
 };
 
 const CATEGORIES = [
@@ -189,7 +189,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
                 onPress={() => {
                   Keyboard.dismiss();
                   setInput('');
-                  onResultsChange([]);
+                  onResultsChange(null);
                   setMessages([{
                     id: 'welcome',
                     role: 'assistant',
