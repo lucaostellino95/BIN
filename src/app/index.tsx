@@ -26,6 +26,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import AuthModal from '../components/AuthModal';
 import SettingsModal from '../components/SettingsModal';
+import MyActivityModal from '../components/MyActivityModal';
 
 
 // Tipografia BIN: caratteri di sistema nativi, familiari e leggibili su entrambe le piattaforme.
@@ -406,6 +407,7 @@ function distanceLimitMeters(distance: string) {
 export default function HomeScreen() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [myActivityModalOpen, setMyActivityModalOpen] = useState(false);
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
   const positionRef = useRef<Location.LocationObjectCoords | null>(position);
   positionRef.current = position;
@@ -1167,28 +1169,87 @@ export default function HomeScreen() {
     Alert.alert('Come vuoi arrivare?', 'Scegli l’app di navigazione.', options);
   }
 
-  function submitPointReport() {
+  async function submitPointReport() {
     if (!selectedPoint) return;
+    const client = supabase;
+    if (!client) {
+      Alert.alert('Servizio non disponibile', 'Non è possibile collegarsi al database BIN. Riprova tra poco.');
+      return;
+    }
+    const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    if (!isUuid(selectedPoint.id)) {
+      Alert.alert('Punto dimostrativo', 'Le segnalazioni sono disponibili sui punti reali pubblicati su BIN. Questo elemento è ancora dimostrativo.');
+      return;
+    }
     if (selectedReportType === 'È un duplicato?' && !selectedDuplicatePointId) {
       Alert.alert('Seleziona il punto', 'Indica quale altro BIN ritieni duplicato.');
       return;
     }
-    const relatedPoint = demoPoints.find((point) => point.id === selectedDuplicatePointId);
-    const details = [
-      reportDetails.trim(),
-      selectedReportType === 'È un duplicato?' && relatedPoint ? `Indicato come duplicato di: ${relatedPoint.title}` : '',
-    ].filter(Boolean).join(' · ');
-    setPointReports((current) => [
-      { pointId: selectedPoint.id, type: selectedReportType, details, createdAt: Date.now(), ...(selectedReportType === 'È un duplicato?' && selectedDuplicatePointId ? { relatedPointId: selectedDuplicatePointId } : {}) },
-      ...current,
-    ]);
-    setReportModalOpen(false);
-    setSelectedReportType('Non funziona');
-    setSelectedDuplicatePointId(null);
-    setReportDetails('');
-    Alert.alert('Segnalazione registrata', selectedReportType === 'È un duplicato?'
-      ? 'Grazie! Abbiamo collegato i due punti per una verifica. Nessuno dei due viene eliminato automaticamente.'
-      : 'Grazie! La segnalazione è stata aggiunta alla scheda di questo punto. Non comporta la rimozione automatica del punto.');
+    if (selectedReportType === 'È un duplicato?' && (!isUuid(selectedDuplicatePointId ?? '') || selectedDuplicatePointId === selectedPoint.id)) {
+      Alert.alert('Punto non valido', 'Seleziona un altro punto reale della mappa.');
+      return;
+    }
+
+    try {
+      const { data: { user }, error: userError } = await client.auth.getUser();
+      if (userError) throw userError;
+      if (!user) {
+        Alert.alert('Accedi per contribuire', 'Per inviare una segnalazione devi accedere al tuo account BIN.', [
+          { text: 'Annulla', style: 'cancel' },
+          { text: 'Accedi', onPress: () => setAccountModalOpen(true) },
+        ]);
+        return;
+      }
+
+      const details = reportDetails.trim();
+      if (selectedReportType === 'È un duplicato?') {
+        const { error } = await client.from('duplicate_reports').insert({
+          point_id: selectedPoint.id,
+          suspected_duplicate_point_id: selectedDuplicatePointId,
+          reporter_id: user.id,
+          explanation: details || null,
+        });
+        if (error) throw error;
+      } else {
+        const contributionType = selectedReportType === 'Informazioni errate'
+          ? 'information_correction'
+          : selectedReportType === 'Non funziona' || selectedReportType === 'È danneggiato'
+            ? 'status_update'
+            : 'other';
+        const proposedStatus = selectedReportType === 'Non funziona'
+          ? 'unavailable'
+          : selectedReportType === 'È danneggiato'
+            ? 'limited'
+            : null;
+        const { error } = await client.from('point_contributions').insert({
+          point_id: selectedPoint.id,
+          user_id: user.id,
+          contribution_type: contributionType,
+          proposed_operational_status: proposedStatus,
+          details: { report_type: selectedReportType, message: details },
+        });
+        if (error) throw error;
+      }
+
+      const relatedPoint = customPoints.find((point) => point.id === selectedDuplicatePointId);
+      const displayDetails = [
+        details,
+        selectedReportType === 'È un duplicato?' && relatedPoint ? `Indicato come duplicato di: ${relatedPoint.title}` : '',
+      ].filter(Boolean).join(' · ');
+      setPointReports((current) => [
+        { pointId: selectedPoint.id, type: selectedReportType, details: displayDetails, createdAt: Date.now(), ...(selectedReportType === 'È un duplicato?' && selectedDuplicatePointId ? { relatedPointId: selectedDuplicatePointId } : {}) },
+        ...current,
+      ]);
+      setReportModalOpen(false);
+      setSelectedReportType('Non funziona');
+      setSelectedDuplicatePointId(null);
+      setReportDetails('');
+      Alert.alert('Segnalazione registrata', selectedReportType === 'È un duplicato?'
+        ? 'Grazie! La segnalazione è stata salvata e sarà sottoposta a verifica. Nessuno dei due punti viene eliminato automaticamente.'
+        : 'Grazie! La segnalazione è stata salvata nel tuo account e aggiunta alla coda di verifica. Il punto non viene modificato automaticamente.');
+    } catch (error) {
+      Alert.alert('Invio non riuscito', error instanceof Error ? error.message : 'Non è stato possibile salvare la segnalazione. Riprova.');
+    }
   }
 
   function toggleCategory(categoryId: string) {
@@ -1373,6 +1434,11 @@ export default function HomeScreen() {
         visible={settingsModalOpen}
         onClose={() => setSettingsModalOpen(false)}
         onAccountPress={() => setAccountModalOpen(true)}
+        onActivityPress={() => setMyActivityModalOpen(true)}
+      />
+      <MyActivityModal
+        visible={myActivityModalOpen}
+        onClose={() => setMyActivityModalOpen(false)}
       />
 
       <AuthModal
@@ -1869,7 +1935,7 @@ export default function HomeScreen() {
                     >
                       <Text style={[styles.reportTypeText, { color: '#204B3A', fontWeight: '700' }]}>⌖  Scegli direttamente sulla mappa</Text>
                     </TouchableOpacity>
-                    {demoPoints.filter((point) => point.id !== selectedPoint?.id).map((point) => {
+                    {customPoints.filter((point) => point.id !== selectedPoint?.id).map((point) => {
                       const isSelected = selectedDuplicatePointId === point.id;
                       const distance = selectedPoint
                         ? Math.round(distanceBetweenMeters(selectedPoint.latitude, selectedPoint.longitude, point.latitude, point.longitude))
