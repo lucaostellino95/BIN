@@ -9,6 +9,11 @@ export type PushPreference = {
   push_prompted_at: string | null;
 };
 
+export function isPushRuntimeReady(): boolean {
+  const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
+  return Boolean(projectId) && Constants.appOwnership !== 'expo';
+}
+
 export async function getPushPreference(userId: string): Promise<PushPreference | null> {
   if (!supabase) throw new Error('Servizio BIN non disponibile.');
   const { data, error } = await supabase
@@ -34,6 +39,9 @@ export async function savePushPromptChoice(userId: string, enabled: boolean) {
 export async function enablePushNotifications(userId: string): Promise<void> {
   if (!supabase) throw new Error('Servizio BIN non disponibile.');
   if (Platform.OS !== 'ios' && Platform.OS !== 'android') throw new Error('Le notifiche push sono disponibili nell’app BIN per iOS e Android.');
+  const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) throw new Error('BIN deve essere collegata a Expo EAS prima di attivare le notifiche push.');
+  if (Constants.appOwnership === 'expo') throw new Error('Expo Go non supporta le notifiche push remote. Per provarle useremo una development build di BIN.');
   if (!Device.isDevice) throw new Error('Per attivare le notifiche push serve un dispositivo fisico.');
 
   const current = await Notifications.getPermissionsAsync();
@@ -45,11 +53,6 @@ export async function enablePushNotifications(userId: string): Promise<void> {
   if (status !== 'granted') {
     await savePushPromptChoice(userId, false);
     throw new Error('Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni del dispositivo e poi riprovare qui.');
-  }
-
-  const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
-  if (!projectId) {
-    throw new Error('Il progetto BIN deve ancora essere collegato a Expo EAS. Completeremo questo collegamento prima del test delle notifiche push.');
   }
 
   if (Platform.OS === 'android') {
