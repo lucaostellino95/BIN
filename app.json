@@ -40,6 +40,13 @@
           "cameraPermission": "BIN usa la fotocamera per analizzare il punto e suggerire categoria e sottocategoria.",
           "photosPermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "default",
+          "color": "#204B3A"
+        }
       ]
     ],
     "experiments": {
