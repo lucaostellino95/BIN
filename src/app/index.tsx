@@ -1673,10 +1673,33 @@ export default function HomeScreen() {
       <BinAiAssistantModal
         visible={binAiOpen}
         onClose={() => { setBinAiHighlightedPointIds(null); setBinAiOpen(false); }}
-        onResultsChange={(pointIds) => {
+        onResultsChange={(pointIds, matchingPoints = []) => {
           setBinAiHighlightedPointIds(pointIds);
           if (pointIds === null) return;
-          const matchingPoints = demoPoints.filter((point) => pointIds.includes(point.id));
+          const pointsToMerge = matchingPoints.flatMap((point) => {
+            const category = CATEGORIES.find((item) => item.id === point.categoryId);
+            const subcategory = category?.subcategories.find((item) => item.id === point.subcategoryId);
+            if (!category || !subcategory) return [];
+            return [{
+              id: point.id,
+              categoryId: category.id,
+              title: point.title,
+              subcategoryId: point.subcategoryId,
+              icon: category.icon,
+              description: point.description,
+              latitudeOffset: 0,
+              longitudeOffset: 0,
+              latitude: point.latitude,
+              longitude: point.longitude,
+            }];
+          });
+          if (pointsToMerge.length) {
+            setCustomPoints((current) => {
+              const merged = new Map(current.map((point) => [point.id, point]));
+              pointsToMerge.forEach((point) => merged.set(point.id, point));
+              return [...merged.values()];
+            });
+          }
           if (matchingPoints.length === 1) {
             mapRef?.animateToRegion({ latitude: matchingPoints[0].latitude, longitude: matchingPoints[0].longitude, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 650);
           } else if (matchingPoints.length > 1) {
