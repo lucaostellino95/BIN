@@ -1934,7 +1934,7 @@ export default function HomeScreen() {
                   Informazione sulla privacy
                 </Text>
                 <Text style={{ color: '#795B27', fontSize: 12, lineHeight: 19 }}>
-                  Il riconoscimento AI non è ancora attivo: per ora la foto resta temporaneamente sul dispositivo e non viene inviata a Google. Quando attiveremo Gemini, prima di qualsiasi invio ti mostreremo un’informativa specifica e chiederemo il tuo consenso. Nel piano gratuito Google può utilizzare i contenuti inviati per migliorare i propri servizi. Potrai sempre scegliere l’inserimento manuale senza inviare fotografie.
+                  La foto resta sul dispositivo finché non scegli «Riconosci con AI». Prima di ogni invio BIN chiede un consenso esplicito: la foto viene trasmessa temporaneamente a Google Gemini per suggerire categoria e sottocategoria. Con il piano gratuito Google può utilizzare i contenuti inviati per migliorare i propri servizi. Se non acconsenti, puoi inserire il punto manualmente senza inviare la foto.
                 </Text>
               </View>
               <TouchableOpacity
@@ -1973,7 +1973,7 @@ export default function HomeScreen() {
               <TouchableOpacity onPress={openManualPointEntry} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#E8EFE9', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: '#204B3A', fontSize: 13, fontWeight: '800' }}>Continua manualmente</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => { setNewPointPhotoUri(null); setAddPointStep('method'); }} style={{ alignSelf: 'center', padding: 14, marginTop: 8 }}>
+              <TouchableOpacity onPress={() => { setNewPointPhotoUri(null); setNewPointPhotoBase64(null); setAddPointStep('method'); }} style={{ alignSelf: 'center', padding: 14, marginTop: 8 }}>
                 <Text style={{ color: '#64806B', fontSize: 12, fontWeight: '700' }}>Annulla e torna indietro</Text>
               </TouchableOpacity>
             </View>
