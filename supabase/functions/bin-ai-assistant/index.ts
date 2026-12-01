@@ -114,10 +114,43 @@ Deno.serve(async (req: Request) => {
       }];
     });
 
+    // Include anche i punti già presenti sulla mappa: demo locali e punti caricati dal client.
+    // Sono validati e deduplicati per ID prima di essere usati dall'AI.
+    const knownSubcategorySlugs = new Set(subcategoryMap.values());
+    const clientPoints = Array.isArray(body?.mapPoints)
+      ? body.mapPoints.slice(0, 1000).flatMap((item: Record<string, unknown>) => {
+          if (typeof item?.id !== "string" || item.id.length > 128 ||
+              typeof item?.title !== "string" || typeof item?.subcategoryId !== "string" ||
+              !knownSubcategorySlugs.has(item.subcategoryId) ||
+              typeof item?.latitude !== "number" || !Number.isFinite(item.latitude) ||
+              Math.abs(item.latitude) > 90 ||
+              typeof item?.longitude !== "number" || !Number.isFinite(item.longitude) ||
+              Math.abs(item.longitude) > 180) return [];
+          const distanceMeters = hasPosition
+            ? Math.round(distanceBetween(latitude!, longitude!, item.latitude, item.longitude))
+            : null;
+          return [{
+            id: item.id,
+            title: item.title.slice(0, 120),
+            categoryId: typeof item.categoryId === "string" ? item.categoryId.slice(0, 80) : "",
+            categoryName: categoryMap.get(String(item.categoryId ?? "")) ?? "",
+            subcategoryId: item.subcategoryId,
+            description: typeof item.description === "string" ? item.description.slice(0, 180) : "",
+            latitude: item.latitude,
+            longitude: item.longitude,
+            distanceMeters,
+            createdAt: "",
+          }];
+        })
+      : [];
+    const mergedPoints = new Map(databasePoints.map((point) => [point.id, point]));
+    clientPoints.forEach((point) => mergedPoints.set(point.id, point));
+    const allPoints = [...mergedPoints.values()];
+
     const candidates = hasPosition
-      ? databasePoints.filter((point) => point.distanceMeters !== null && point.distanceMeters <= 100000)
+      ? allPoints.filter((point) => point.distanceMeters !== null && point.distanceMeters <= 100000)
           .sort((a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0)).slice(0, MAX_POINTS)
-      : databasePoints.slice(0, MAX_POINTS);
+      : allPoints.slice(0, MAX_POINTS);
 
     const points = candidates.map(({ latitude: _lat, longitude: _lon, createdAt: _created, ...point }) => point);
 
