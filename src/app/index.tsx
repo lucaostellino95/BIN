@@ -1439,6 +1439,16 @@ export default function HomeScreen() {
       <MyActivityModal
         visible={myActivityModalOpen}
         onClose={() => setMyActivityModalOpen(false)}
+        onOpenPoint={(pointId) => {
+          const point = customPoints.find((item) => item.id === pointId);
+          if (!point) {
+            Alert.alert('Punto non disponibile', 'Questo punto non è al momento presente nella mappa caricata.');
+            return;
+          }
+          setMyActivityModalOpen(false);
+          setSelectedPoint(point);
+          setPointSheetExpanded(false);
+        }}
       />
 
       <AuthModal
