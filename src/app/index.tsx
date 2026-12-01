@@ -27,6 +27,8 @@ import { supabase } from '../lib/supabase';
 import AuthModal from '../components/AuthModal';
 import SettingsModal from '../components/SettingsModal';
 import MyActivityModal from '../components/MyActivityModal';
+import NotificationCenterModal from '../components/NotificationCenterModal';
+import { disablePushNotifications, enablePushNotifications, getPushPreference, savePushPromptChoice } from '../lib/notifications';
 
 
 // Tipografia BIN: caratteri di sistema nativi, familiari e leggibili su entrambe le piattaforme.
@@ -408,6 +410,11 @@ export default function HomeScreen() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [myActivityModalOpen, setMyActivityModalOpen] = useState(false);
+  const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const pushPromptShownRef = useRef(false);
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
   const positionRef = useRef<Location.LocationObjectCoords | null>(position);
   positionRef.current = position;
@@ -621,6 +628,111 @@ export default function HomeScreen() {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let mounted = true;
+
+    async function checkPushPreference(userId: string) {
+      if (!mounted || pushPromptShownRef.current) return;
+      pushPromptShownRef.current = true;
+      try {
+        const preference = await getPushPreference(userId);
+        if (!mounted) return;
+        setPushEnabled(preference?.push_enabled ?? false);
+        const { count, error: countError } = await client
+          .from('notifications')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', userId)
+          .is('read_at', null);
+        if (!countError && mounted) setUnreadNotificationCount(count ?? 0);
+
+        if (preference?.push_prompted_at || preference?.push_enabled) return;
+        Alert.alert(
+          'Vuoi attivare le notifiche BIN?',
+          'Ti avviseremo quando una tua segnalazione viene registrata o verificata e quando la community aggiorna i punti che hai inserito. Puoi cambiare scelta in qualsiasi momento da Impostazioni.',
+          [
+            {
+              text: 'Non ora',
+              style: 'cancel',
+              onPress: () => {
+                void savePushPromptChoice(userId, false).catch((error) => console.warn('BIN: preferenza notifiche non salvata', error));
+                setPushEnabled(false);
+              },
+            },
+            {
+              text: 'Attiva notifiche',
+              onPress: () => {
+                void (async () => {
+                  setPushBusy(true);
+                  try {
+                    await enablePushNotifications(userId);
+                    if (mounted) setPushEnabled(true);
+                  } catch (error) {
+                    await savePushPromptChoice(userId, false).catch(() => undefined);
+                    if (mounted) {
+                      setPushEnabled(false);
+                      Alert.alert('Notifiche non attivate', error instanceof Error ? error.message : 'Non è stato possibile attivare le notifiche.');
+                    }
+                  } finally {
+                    if (mounted) setPushBusy(false);
+                  }
+                })();
+              },
+            },
+          ],
+          { cancelable: true },
+        );
+      } catch (error) {
+        console.warn('BIN: impossibile leggere le preferenze notifiche', error);
+      }
+    }
+
+    void client.auth.getUser().then(({ data, error }) => {
+      if (!error && data.user) void checkPushPreference(data.user.id);
+    });
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        setTimeout(() => { if (mounted) void checkPushPreference(session.user.id); }, 0);
+      } else {
+        pushPromptShownRef.current = false;
+        setPushEnabled(null);
+        setUnreadNotificationCount(0);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  async function handlePushToggle(enabled: boolean) {
+    const client = supabase;
+    if (!client) return;
+    const { data: { user }, error } = await client.auth.getUser();
+    if (error || !user) {
+      Alert.alert('Accedi a BIN', 'Per gestire le notifiche devi prima accedere al tuo account BIN.');
+      return;
+    }
+    setPushBusy(true);
+    try {
+      if (enabled) {
+        await enablePushNotifications(user.id);
+        setPushEnabled(true);
+        Alert.alert('Notifiche attivate', 'Riceverai gli aggiornamenti di BIN anche quando l’app è chiusa.');
+      } else {
+        await disablePushNotifications(user.id);
+        setPushEnabled(false);
+      }
+    } catch (error) {
+      Alert.alert('Impossibile aggiornare le notifiche', error instanceof Error ? error.message : 'Riprova tra poco.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   function centerOnMe() {
     if (!position || !mapRef) return;
@@ -1433,6 +1545,20 @@ export default function HomeScreen() {
       </TouchableOpacity>
 
       <TouchableOpacity
+        style={[styles.settingsButton, { right: 134 }]}
+        onPress={() => setNotificationCenterOpen(true)}
+        activeOpacity={0.75}
+        accessibilityLabel="Notifiche"
+      >
+        <Text style={styles.settingsIcon}>♧</Text>
+        {unreadNotificationCount > 0 ? (
+          <View style={styles.notificationBadge}>
+            <Text style={styles.notificationBadgeText}>{unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}</Text>
+          </View>
+        ) : null}
+      </TouchableOpacity>
+
+      <TouchableOpacity
         style={[styles.settingsButton, { right: 76 }]}
         onPress={() => setAccountModalOpen(true)}
         activeOpacity={0.75}
@@ -1451,6 +1577,14 @@ export default function HomeScreen() {
         onClose={() => setSettingsModalOpen(false)}
         onAccountPress={() => setAccountModalOpen(true)}
         onActivityPress={() => setMyActivityModalOpen(true)}
+        pushEnabled={pushEnabled}
+        pushBusy={pushBusy}
+        onPushToggle={handlePushToggle}
+      />
+      <NotificationCenterModal
+        visible={notificationCenterOpen}
+        onClose={() => setNotificationCenterOpen(false)}
+        onUnreadCountChange={setUnreadNotificationCount}
       />
       <MyActivityModal
         visible={myActivityModalOpen}
@@ -2648,6 +2782,25 @@ const styles = StyleSheet.create({
   settingsIcon: {
     fontSize: 25,
     color: '#315641',
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: '#C94D43',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  notificationBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '800',
   },
   mapPin: {
     width: 48,
