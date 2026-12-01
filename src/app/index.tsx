@@ -1240,13 +1240,16 @@ export default function HomeScreen() {
         { pointId: selectedPoint.id, type: selectedReportType, details: displayDetails, createdAt: Date.now(), ...(selectedReportType === 'È un duplicato?' && selectedDuplicatePointId ? { relatedPointId: selectedDuplicatePointId } : {}) },
         ...current,
       ]);
-      setReportModalOpen(false);
       setSelectedReportType('Non funziona');
       setSelectedDuplicatePointId(null);
       setReportDetails('');
-      Alert.alert('Segnalazione registrata', selectedReportType === 'È un duplicato?'
-        ? 'Grazie! La segnalazione è stata salvata e sarà sottoposta a verifica. Nessuno dei due punti viene eliminato automaticamente.'
-        : 'Grazie! La segnalazione è stata salvata nel tuo account e aggiunta alla coda di verifica. Il punto non viene modificato automaticamente.');
+      Alert.alert(
+        'Segnalazione registrata',
+        selectedReportType === 'È un duplicato?'
+          ? 'Grazie! La segnalazione è stata salvata e sarà sottoposta a verifica. Nessuno dei due punti viene eliminato automaticamente.'
+          : 'Grazie! La segnalazione è stata salvata nel tuo account e aggiunta alla coda di verifica. Il punto non viene modificato automaticamente.',
+        [{ text: 'OK', onPress: () => setReportModalOpen(false) }],
+      );
     } catch (error) {
       Alert.alert('Invio non riuscito', error instanceof Error ? error.message : 'Non è stato possibile salvare la segnalazione. Riprova.');
     }
