@@ -1594,7 +1594,8 @@ export default function HomeScreen() {
               )}
             </View>
 
-            <View style={styles.pointFeatureGrid}>              <TouchableWithoutFeedback onPress={() => setUpdatesModalOpen(true)}>
+            <View style={styles.pointFeatureGrid}>
+              <TouchableWithoutFeedback onPress={() => setUpdatesModalOpen(true)}>
                 <View collapsable={false} style={styles.pointFeatureItem}>
                 <Text style={styles.pointFeatureIcon}>↻</Text>
                 <View style={styles.pointFeatureCopy}>
