@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../lib/supabase';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
+function NotificationItemIcon({ type }: { type: string }) {
+  if (type.includes('duplicate')) {
+    return <Svg width={23} height={23} viewBox="0 0 24 24"><Path d="M7.2 7.1h8.2l-2.4-2.4 1.4-1.4L19.2 8l-4.8 4.7-1.4-1.4 2.4-2.3H7.2A2.2 2.2 0 0 0 5 11.2v1.2H3v-1.2a4.2 4.2 0 0 1 4.2-4.1Z" fill="#315641"/><Path d="M16.8 16.9H8.6l2.4 2.4-1.4 1.4L4.8 16l4.8-4.7 1.4 1.4-2.4 2.3h8.2a2.2 2.2 0 0 0 2.2-2.2v-1.2H21v1.2a4.2 4.2 0 0 1-4.2 4.1Z" fill="#315641"/></Svg>;
+  }
+  if (type.includes('point')) {
+    return <Svg width={23} height={23} viewBox="0 0 24 24"><Path d="M12 2.5a7 7 0 0 0-7 7c0 5.1 7 12 7 12s7-6.9 7-12a7 7 0 0 0-7-7Z" fill="#315641"/><Circle cx={12} cy={9.5} r={2.5} fill="#FFFFFF"/></Svg>;
+  }
+  return <Svg width={23} height={23} viewBox="0 0 24 24"><Path d="M12 2.5 21 6v5.6c0 5.1-3.8 8.5-9 10.1-5.2-1.6-9-5-9-10.1V6l9-3.5Z" fill="#315641"/><Path d="m8 12 2.5 2.5L16.5 8.5" fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"/></Svg>;
+}
 type NotificationRow = {
   id: string;
   type: string;
@@ -139,14 +148,14 @@ export default function NotificationCenterModal({ visible, onClose, onUnreadCoun
           {!!error ? <View style={styles.empty}><Text style={styles.error}>{error}</Text></View> : null}
           {!loading && !error && items.length === 0 ? (
             <View style={styles.empty}>
-              <View style={styles.emptyIcon}><Svg width={42} height={42} viewBox="0 0 24 24"><Path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" fill="none" stroke="#315641" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /><Path d="M10 21h4" fill="none" stroke="#315641" strokeWidth={1.6} strokeLinecap="round" /></Svg></View>
+              <View style={styles.emptyIcon}><Svg width={42} height={42} viewBox="0 0 24 24"><Path d="M12 22a2.1 2.1 0 0 0 2.1-2.1H9.9A2.1 2.1 0 0 0 12 22Zm6-5.1V11a6 6 0 0 0-5-5.91V4a1 1 0 0 0-2 0v1.09A6 6 0 0 0 6 11v5.9l-2 2V20h16v-1.1l-2-2Z" fill="#315641" /></Svg></View>
               <Text style={styles.emptyTitle}>Ancora nessuna notifica</Text>
               <Text style={styles.muted}>Qui troverai le conferme delle tue segnalazioni e gli aggiornamenti sui punti che hai inserito.</Text>
             </View>
           ) : null}
           {!loading && items.map((item) => (
             <TouchableOpacity key={item.id} style={[styles.item, !item.read_at && styles.unreadItem]} onPress={() => openNotification(item)} activeOpacity={0.75}>
-              <View style={styles.itemIcon}><Text style={styles.itemIconText}>{item.type.includes('duplicate') ? '⇄' : item.type.includes('point') ? '⌖' : '⚑'}</Text></View>
+              <View style={styles.itemIcon}><NotificationItemIcon type={item.type} /></View>
               <View style={styles.itemCopy}>
                 <View style={styles.titleRow}>
                   <Text style={styles.itemTitle}>{item.title}</Text>
