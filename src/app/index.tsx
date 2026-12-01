@@ -25,6 +25,7 @@ import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import AuthModal from '../components/AuthModal';
+import SettingsModal from '../components/SettingsModal';
 
 
 // Tipografia BIN: caratteri di sistema nativi, familiari e leggibili su entrambe le piattaforme.
@@ -404,6 +405,7 @@ function distanceLimitMeters(distance: string) {
 
 export default function HomeScreen() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
   const positionRef = useRef<Location.LocationObjectCoords | null>(position);
   positionRef.current = position;
@@ -1340,7 +1342,7 @@ export default function HomeScreen() {
 
       <TouchableOpacity
         style={styles.settingsButton}
-        onPress={() => showComingSoon('Impostazioni')}
+        onPress={() => setSettingsModalOpen(true)}
         activeOpacity={0.75}
         accessibilityLabel="Impostazioni"
       >
@@ -1360,6 +1362,12 @@ export default function HomeScreen() {
           />
         </Svg>
       </TouchableOpacity>
+
+      <SettingsModal
+        visible={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
+        onAccountPress={() => setAccountModalOpen(true)}
+      />
 
       <AuthModal
         visible={accountModalOpen}
