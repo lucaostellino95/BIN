@@ -11,7 +11,7 @@ export type PushPreference = {
 
 export function isPushRuntimeReady(): boolean {
   const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
-  return Boolean(projectId) && Constants.appOwnership !== 'expo';
+  return Boolean(projectId) && Constants.executionEnvironment !== 'storeClient';
 }
 
 export async function getPushPreference(userId: string): Promise<PushPreference | null> {
@@ -41,7 +41,7 @@ export async function enablePushNotifications(userId: string): Promise<void> {
   if (Platform.OS !== 'ios' && Platform.OS !== 'android') throw new Error('Le notifiche push sono disponibili nell’app BIN per iOS e Android.');
   const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
   if (!projectId) throw new Error('BIN deve essere collegata a Expo EAS prima di attivare le notifiche push.');
-  if (Constants.appOwnership === 'expo') throw new Error('Expo Go non supporta le notifiche push remote. Per provarle useremo una development build di BIN.');
+  if (Constants.executionEnvironment === 'storeClient') throw new Error('Expo Go non supporta le notifiche push remote. Per provarle useremo una development build di BIN.');
   if (!Device.isDevice) throw new Error('Per attivare le notifiche push serve un dispositivo fisico.');
 
   const current = await Notifications.getPermissionsAsync();
