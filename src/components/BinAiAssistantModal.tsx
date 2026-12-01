@@ -169,7 +169,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, contextP
         role: 'assistant',
         text: 'Ho analizzato la foto. Possiamo completare insieme la segnalazione.',
       }]);
-      void sendMessage(recognized);
+      void sendMessage(recognized, true);
     } catch (error) {
       console.warn('BIN AI report photo classification failed', error);
       Alert.alert('Analisi non riuscita', 'Non sono riuscito ad analizzare la foto. Puoi riprovare o descrivere il problema.');
@@ -178,9 +178,9 @@ export default function BinAiAssistantModal({ visible, onClose, points, contextP
     }
   }
 
-  async function sendMessage(rawText: string) {
+  async function sendMessage(rawText: string, fromPhoto = false) {
     const question = rawText.trim();
-    if (!question || busy || photoBusy) return;
+    if (!question || busy || (photoBusy && !fromPhoto)) return;
 
     setInput('');
     const userMessage: Message = {
