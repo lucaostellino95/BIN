@@ -15,7 +15,7 @@ type ActivityItem = {
 };
 
 type Props = { visible: boolean; onClose: () => void; onOpenPoint: (pointId: string) => void };
-type Filter = 'Tutto' | 'Punti' | 'Segnalazioni' | 'Conferme';
+type Filter = 'Tutto' | 'I miei BIN' | 'I miei contributi' | 'Conferme';
 const FONT = Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' });
 
 function statusForPoint(status: string) {
@@ -109,8 +109,8 @@ export default function MyActivityModal({ visible, onClose, onOpenPoint }: Props
   }), [items]);
 
   const filtered = items.filter((item) => filter === 'Tutto' ||
-    (filter === 'Punti' && item.kind === 'point') ||
-    (filter === 'Segnalazioni' && (item.kind === 'contribution' || item.kind === 'duplicate')) ||
+    (filter === 'I miei BIN' && item.kind === 'point') ||
+    (filter === 'I miei contributi' && (item.kind === 'contribution' || item.kind === 'duplicate')) ||
     (filter === 'Conferme' && item.kind === 'confirmation'));
 
   const iconFor = (kind: ActivityKind) => kind === 'point' ? '+' : kind === 'confirmation' ? '✓' : kind === 'duplicate' ? '⇄' : '⚑';
@@ -131,7 +131,7 @@ export default function MyActivityModal({ visible, onClose, onOpenPoint }: Props
             <View style={styles.stat}><Text style={styles.statNumber}>{counts.pending}</Text><Text style={styles.statLabel}>In attesa</Text></View>
           </View>
           <View style={styles.filters}>
-            {(['Tutto', 'Punti', 'Segnalazioni', 'Conferme'] as Filter[]).map((value) => (
+            {(['Tutto', 'I miei BIN', 'I miei contributi', 'Conferme'] as Filter[]).map((value) => (
               <TouchableOpacity key={value} onPress={() => setFilter(value)} style={[styles.filter, filter === value && styles.filterActive]}>
                 <Text style={[styles.filterText, filter === value && styles.filterTextActive]}>{value}</Text>
               </TouchableOpacity>
