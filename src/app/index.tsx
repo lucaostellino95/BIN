@@ -1179,7 +1179,11 @@ export default function HomeScreen() {
     }
     const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
     if (!isUuid(selectedPoint.id)) {
-      Alert.alert('Punto dimostrativo', 'Le segnalazioni sono disponibili sui punti reali pubblicati su BIN. Questo elemento è ancora dimostrativo.');
+      Alert.alert(
+        'Punto dimostrativo',
+        'Le segnalazioni sono disponibili sui punti reali pubblicati su BIN. Questo elemento è ancora dimostrativo.',
+        [{ text: 'OK', onPress: () => setReportModalOpen(false) }],
+      );
       return;
     }
     if (selectedReportType === 'È un duplicato?' && !selectedDuplicatePointId) {
