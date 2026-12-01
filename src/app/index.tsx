@@ -901,6 +901,12 @@ export default function HomeScreen() {
     setSelectedPoint(point);
     setFiltersOpen(false);
     setFiltersExpanded(false);
+    mapRef?.animateToRegion({
+      latitude: point.latitude,
+      longitude: point.longitude,
+      latitudeDelta: 0.006,
+      longitudeDelta: 0.006,
+    }, 650);
   }
 
   function handleMapTap() {
