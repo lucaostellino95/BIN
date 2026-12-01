@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -11,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import BinAiMascot from './BinAiMascot';
 import { supabase } from '../lib/supabase';
 
@@ -37,6 +39,7 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   points: BinAiPoint[];
+  contextPoint?: BinAiPoint | null;
   position: Coordinates;
   onOpenPoint: (point: BinAiPoint) => void;
   onAddPoint: () => void;
@@ -83,19 +86,101 @@ function categoryLabel(point: BinAiPoint) {
     ?? point.subcategoryId.replace(/-/g, ' ');
 }
 
-export default function BinAiAssistantModal({ visible, onClose, points, position, onOpenPoint, onAddPoint, onResultsChange }: Props) {
+export default function BinAiAssistantModal({ visible, onClose, points, contextPoint, position, onOpenPoint, onAddPoint, onResultsChange }: Props) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<Message[]>([{
     id: 'welcome',
     role: 'assistant',
-    text: 'Ciao! Sono BIN AI\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
+    text: 'Ciao! Sono BIN AI\\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
   }]);
+
+  useEffect(() => {
+    if (!visible) return;
+    setInput('');
+    setMessages([{
+      id: contextPoint ? `context-${contextPoint.id}` : 'welcome',
+      role: 'assistant',
+      text: contextPoint
+        ? `Stai contribuendo al BIN “${contextPoint.title}” (${categoryLabel(contextPoint)}). Posso aiutarti a descrivere il problema oppure analizzare una foto. Raccontami cosa hai notato.`
+        : 'Ciao! Sono BIN AI\\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
+    }]);
+  }, [visible, contextPoint?.id]);
+
+  async function analyzeReportPhoto(source: 'camera' | 'library') {
+    if (busy || photoBusy) return;
+    try {
+      const permission = source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permesso non disponibile', 'Puoi autorizzare l’accesso dalle impostazioni oppure descrivere il problema a BIN AI.');
+        return;
+      }
+      const result = source === 'camera'
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.65, base64: true, exif: false })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.65, base64: true, exif: false });
+      if (result.canceled) return;
+      const asset = result.assets?.[0];
+      if (!asset?.base64) {
+        Alert.alert('Foto non disponibile', 'Non siamo riusciti a preparare la foto. Puoi riprovare o descrivere il problema.');
+        return;
+      }
+      Alert.alert(
+        'Consenso all’invio della foto',
+        'La foto verrà inviata temporaneamente a Google Gemini tramite BIN per riconoscere l’oggetto. Non verrà pubblicata né salvata nella scheda del punto. Puoi continuare anche senza inviarla.',
+        [
+          { text: 'Annulla', style: 'cancel' },
+          { text: 'Acconsento', onPress: () => { void classifyReportPhoto(asset.base64!, asset.mimeType ?? 'image/jpeg'); } },
+        ],
+      );
+    } catch (error) {
+      console.warn('BIN AI photo picker failed', error);
+      Alert.alert('Foto non disponibile', 'Non è stato possibile aprire la fotocamera o la galleria.');
+    }
+  }
+
+  async function classifyReportPhoto(imageBase64: string, mimeType: string) {
+    if (!supabase || photoBusy) {
+      Alert.alert('Servizio non disponibile', 'Il riconoscimento fotografico non è al momento disponibile.');
+      return;
+    }
+    setPhotoBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('bin-photo-classifier', {
+        body: { imageBase64, mimeType },
+      });
+      if (error) throw error;
+      if (typeof data?.categoryId !== 'string' || typeof data?.subcategoryId !== 'string') {
+        Alert.alert('Non ho riconosciuto il punto', 'Puoi provare con un’altra foto oppure descrivere direttamente il problema.');
+        return;
+      }
+      const recognized = [
+        `Ho analizzato una foto per la segnalazione del BIN “${contextPoint?.title ?? 'segnalazione'}”.`,
+        `Categoria suggerita: ${data.categoryId} / ${data.subcategoryId}.`,
+        typeof data.title === 'string' ? `Oggetto riconosciuto: ${data.title}.` : '',
+        typeof data.description === 'string' ? `Dettagli visibili: ${data.description}.` : '',
+        'Aiutami ora a descrivere il problema relativo al punto. Non dare per certo un guasto se non è chiaramente visibile: fammi una domanda se serve.',
+      ].filter(Boolean).join(' ');
+      setMessages((current) => [...current, {
+        id: `photo-${Date.now()}`,
+        role: 'assistant',
+        text: 'Ho analizzato la foto. Possiamo completare insieme la segnalazione.',
+      }]);
+      void sendMessage(recognized);
+    } catch (error) {
+      console.warn('BIN AI report photo classification failed', error);
+      Alert.alert('Analisi non riuscita', 'Non sono riuscito ad analizzare la foto. Puoi riprovare o descrivere il problema.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
 
   async function sendMessage(rawText: string) {
     const question = rawText.trim();
-    if (!question || busy) return;
+    if (!question || busy || photoBusy) return;
 
     setInput('');
     const userMessage: Message = {
@@ -286,9 +371,20 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
             ) : null}
           </ScrollView>
 
-          <View style={{ paddingHorizontal: 13, paddingTop: 10, paddingBottom: Platform.OS === 'ios' ? 22 : 13, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E8EEE8', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <View style={{ paddingHorizontal: 13, paddingTop: 9, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E8EEE8' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <TouchableOpacity onPress={() => analyzeReportPhoto('camera')} disabled={photoBusy || busy} style={{ backgroundColor: '#EAF2EB', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, opacity: photoBusy || busy ? 0.55 : 1 }}>
+                <Text style={{ color: '#315641', fontSize: 12, fontWeight: '700' }}>⌖ Scatta foto</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => analyzeReportPhoto('library')} disabled={photoBusy || busy} style={{ backgroundColor: '#EAF2EB', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, opacity: photoBusy || busy ? 0.55 : 1 }}>
+                <Text style={{ color: '#315641', fontSize: 12, fontWeight: '700' }}>▧ Scegli foto</Text>
+              </TouchableOpacity>
+              {photoBusy ? <ActivityIndicator size="small" color="#315641" /> : null}
+            </View>
+          </View>
+          <View style={{ paddingHorizontal: 13, paddingTop: 4, paddingBottom: Platform.OS === 'ios' ? 22 : 13, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
             <TextInput value={input} onChangeText={setInput} onSubmitEditing={() => sendMessage(input)} returnKeyType="send" placeholder="Scrivi a BIN AI…" placeholderTextColor="#9AA99D" multiline maxLength={300} style={{ flex: 1, maxHeight: 94, minHeight: 44, borderRadius: 15, backgroundColor: '#F3F6F2', paddingHorizontal: 13, paddingTop: 12, paddingBottom: 10, color: '#315641', fontSize: 13 }} />
-            <TouchableOpacity onPress={() => sendMessage(input)} disabled={!input.trim() || busy} activeOpacity={0.8} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: input.trim() && !busy ? '#204B3A' : '#AAB9AD', alignItems: 'center', justifyContent: 'center' }}>
+            <TouchableOpacity onPress={() => sendMessage(input)} disabled={!input.trim() || busy || photoBusy} activeOpacity={0.8} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: input.trim() && !busy && !photoBusy ? '#204B3A' : '#AAB9AD', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#FFFFFF', fontSize: 20, fontWeight: '800' }}>↑</Text>
             </TouchableOpacity>
           </View>
