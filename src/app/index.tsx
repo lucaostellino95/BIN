@@ -30,6 +30,7 @@ import SettingsModal from '../components/SettingsModal';
 import MyActivityModal from '../components/MyActivityModal';
 import NotificationCenterModal from '../components/NotificationCenterModal';
 import BinAiMascot from '../components/BinAiMascot';
+import BinAiAssistantModal from '../components/BinAiAssistantModal';
 import { disablePushNotifications, enablePushNotifications, getPushPreference, isPushRuntimeReady, savePushPromptChoice } from '../lib/notifications';
 
 
@@ -422,6 +423,7 @@ export default function HomeScreen() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [myActivityModalOpen, setMyActivityModalOpen] = useState(false);
   const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
+  const [binAiOpen, setBinAiOpen] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
@@ -1580,8 +1582,18 @@ export default function HomeScreen() {
       </View>
 
       <TouchableOpacity
+        style={{ position: 'absolute', top: 112, right: 18, zIndex: 20, minHeight: 48, paddingLeft: 7, paddingRight: 13, borderRadius: 17, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.13, shadowRadius: 5, borderWidth: 1, borderColor: '#E5ECE5' }}
+        onPress={() => setBinAiOpen(true)}
+        activeOpacity={0.8}
+        accessibilityLabel="Apri BIN AI"
+      >
+        <BinAiMascot width={34} height={42} />
+        <Text style={{ color: '#204B3A', fontSize: 12, fontWeight: '900', marginLeft: 3 }}>BIN AI</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
         style={styles.settingsButton}
-        onPress={() => setSettingsModalOpen(true)}
+        onPress={() => setSettingsModalOpen(true)
         activeOpacity={0.75}
         accessibilityLabel="Impostazioni"
       >
@@ -1635,6 +1647,14 @@ export default function HomeScreen() {
         pushReady={isPushRuntimeReady()}
         pushBusy={pushBusy}
         onPushToggle={handlePushToggle}
+      />
+      <BinAiAssistantModal
+        visible={binAiOpen}
+        onClose={() => setBinAiOpen(false)}
+        points={customPoints}
+        position={position ? { latitude: position.latitude, longitude: position.longitude } : null}
+        onOpenPoint={(point) => openPointCard(point)}
+        onAddPoint={() => { setBinAiOpen(false); openAddPointFlow(); }}
       />
       <NotificationCenterModal
         visible={notificationCenterOpen}
