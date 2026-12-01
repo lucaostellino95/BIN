@@ -1593,7 +1593,7 @@ export default function HomeScreen() {
 
       <TouchableOpacity
         style={styles.settingsButton}
-        onPress={() => setSettingsModalOpen(true)
+        onPress={() => setSettingsModalOpen(true)}
         activeOpacity={0.75}
         accessibilityLabel="Impostazioni"
       >
