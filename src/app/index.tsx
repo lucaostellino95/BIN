@@ -653,6 +653,7 @@ export default function HomeScreen() {
     const client = supabase;
     if (!client) return;
     let mounted = true;
+    let notificationChannel: ReturnType<typeof client.channel> | null = null;
 
     async function checkPushPreference(userId: string) {
       if (!mounted || pushPromptShownRef.current) return;
@@ -667,6 +668,23 @@ export default function HomeScreen() {
           .eq('user_id', userId)
           .is('read_at', null);
         if (!countError && mounted) setUnreadNotificationCount(count ?? 0);
+        if (notificationChannel) void client.removeChannel(notificationChannel);
+        notificationChannel = client
+          .channel('bin-notification-badge-' + userId)
+          .on('postgres_changes', {
+            event: '*',
+            schema: 'public',
+            table: 'notifications',
+            filter: 'user_id=eq.' + userId,
+          }, async () => {
+            const { count: unreadCount, error: unreadError } = await client
+              .from('notifications')
+              .select('id', { count: 'exact', head: true })
+              .eq('user_id', userId)
+              .is('read_at', null);
+            if (!unreadError && mounted) setUnreadNotificationCount(unreadCount ?? 0);
+          })
+          .subscribe();
 
         if (!isPushRuntimeReady() || preference?.push_prompted_at || preference?.push_enabled) return;
         Alert.alert(
@@ -717,6 +735,10 @@ export default function HomeScreen() {
       if (session?.user) {
         setTimeout(() => { if (mounted) void checkPushPreference(session.user.id); }, 0);
       } else {
+        if (notificationChannel) {
+          void client.removeChannel(notificationChannel);
+          notificationChannel = null;
+        }
         pushPromptShownRef.current = false;
         setPushEnabled(null);
         setUnreadNotificationCount(0);
@@ -726,6 +748,7 @@ export default function HomeScreen() {
     return () => {
       mounted = false;
       subscription.unsubscribe();
+      if (notificationChannel) void client.removeChannel(notificationChannel);
     };
   }, []);
 
@@ -1608,6 +1631,15 @@ export default function HomeScreen() {
         visible={notificationCenterOpen}
         onClose={() => setNotificationCenterOpen(false)}
         onUnreadCountChange={setUnreadNotificationCount}
+        onOpenPoint={(pointId) => {
+          const point = customPoints.find((item) => item.id === pointId);
+          if (!point) {
+            Alert.alert('Punto non disponibile', 'Questo punto non è al momento presente nella mappa caricata.');
+            return;
+          }
+          setSelectedPoint(point);
+          setPointSheetExpanded(false);
+        }}
       />
       <MyActivityModal
         visible={myActivityModalOpen}
