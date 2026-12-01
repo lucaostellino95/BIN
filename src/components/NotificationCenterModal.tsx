@@ -16,11 +16,12 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   onUnreadCountChange?: (count: number) => void;
+  onOpenPoint?: (pointId: string) => void;
 };
 
 const FONT = Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' });
 
-export default function NotificationCenterModal({ visible, onClose, onUnreadCountChange }: Props) {
+export default function NotificationCenterModal({ visible, onClose, onUnreadCountChange, onOpenPoint }: Props) {
   const [items, setItems] = useState<NotificationRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -91,6 +92,13 @@ export default function NotificationCenterModal({ visible, onClose, onUnreadCoun
     onUnreadCountChange?.(next.filter((entry) => !entry.read_at).length);
   }
 
+  function openNotification(item: NotificationRow) {
+    if (!item.read_at) void markAsRead(item);
+    onClose();
+    const pointId = item.data?.point_id;
+    if (typeof pointId === 'string') onOpenPoint?.(pointId);
+  }
+
   async function markAllAsRead() {
     if (!supabase) return;
     const { data: { user } } = await supabase.auth.getUser();
@@ -136,7 +144,7 @@ export default function NotificationCenterModal({ visible, onClose, onUnreadCoun
             </View>
           ) : null}
           {!loading && items.map((item) => (
-            <TouchableOpacity key={item.id} style={[styles.item, !item.read_at && styles.unreadItem]} onPress={() => void markAsRead(item)} activeOpacity={0.75}>
+            <TouchableOpacity key={item.id} style={[styles.item, !item.read_at && styles.unreadItem]} onPress={() => openNotification(item)} activeOpacity={0.75}>
               <View style={styles.itemIcon}><Text style={styles.itemIconText}>{item.type.includes('duplicate') ? '⇄' : item.type.includes('point') ? '⌖' : '⚑'}</Text></View>
               <View style={styles.itemCopy}>
                 <View style={styles.titleRow}>
