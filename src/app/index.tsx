@@ -1286,9 +1286,6 @@ export default function HomeScreen() {
             tileSize={256}
             shouldReplaceMapContent={Platform.OS === 'ios'}
           />
-          <View pointerEvents="none" style={{ position: 'absolute', left: 8, bottom: 8, backgroundColor: 'rgba(255,255,255,0.88)', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 }}>
-            <Text style={{ color: '#3F5145', fontSize: 9 }}>© OpenStreetMap contributors</Text>
-          </View>
           {mapPoints.map((point) => (
             <Marker
               key={point.subcategoryId === 'dae' ? `${point.id}-aed-sign-v2` : point.id}
@@ -1325,6 +1322,12 @@ export default function HomeScreen() {
               ? 'Autorizza BIN ad accedere alla posizione'
               : 'Sto cercando la tua posizione GPS...'}
           </Text>
+        </View>
+      )}
+
+      {position && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 8, bottom: 8, zIndex: 5, backgroundColor: 'rgba(255,255,255,0.88)', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 }}>
+          <Text style={{ color: '#3F5145', fontSize: 9 }}>© OpenStreetMap contributors</Text>
         </View>
       )}
 
