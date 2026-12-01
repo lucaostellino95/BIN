@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 type SettingsModalProps = {
@@ -7,12 +7,15 @@ type SettingsModalProps = {
   onClose: () => void;
   onAccountPress: () => void;
   onActivityPress: () => void;
+  pushEnabled: boolean | null;
+  pushBusy: boolean;
+  onPushToggle: (enabled: boolean) => void;
 };
-type InfoPage = 'privacy' | 'about' | null;
+type InfoPage = 'privacy' | 'about' | 'notifications' | null;
 
 const FONT_FAMILY = Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' });
 
-export default function SettingsModal({ visible, onClose, onAccountPress, onActivityPress }: SettingsModalProps) {
+export default function SettingsModal({ visible, onClose, onAccountPress, onActivityPress, pushEnabled, pushBusy, onPushToggle }: SettingsModalProps) {
   const [infoPage, setInfoPage] = useState<InfoPage>(null);
 
   function closeSettings() {
@@ -62,6 +65,15 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
               </View>
               <Text style={styles.chevron}>›</Text>
             </TouchableOpacity>
+            <Text style={styles.sectionTitle}>PREFERENZE</Text>
+            <TouchableOpacity style={styles.row} onPress={() => setInfoPage('notifications')} activeOpacity={0.75} accessibilityRole="button">
+              <View style={styles.iconBox}><Text style={styles.rowIcon}>♧</Text></View>
+              <View style={styles.rowCopy}>
+                <Text style={styles.rowTitle}>Notifiche</Text>
+                <Text style={styles.rowSubtitle}>Gestisci gli avvisi e le notifiche push</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </TouchableOpacity>
             <Text style={styles.sectionTitle}>INFORMAZIONI</Text>
             <TouchableOpacity style={styles.row} onPress={() => setInfoPage('privacy')} activeOpacity={0.75} accessibilityRole="button">
               <View style={styles.iconBox}><Text style={styles.rowIcon}>◈</Text></View>
@@ -93,11 +105,32 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
             <TouchableOpacity onPress={() => setInfoPage(null)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Torna alle impostazioni">
               <Text style={styles.backIcon}>‹</Text>
             </TouchableOpacity>
-            <Text style={styles.headerTitle}>{infoPage === 'privacy' ? 'Privacy e AI' : 'Informazioni su BIN'}</Text>
+            <Text style={styles.headerTitle}>{infoPage === 'privacy' ? 'Privacy e AI' : infoPage === 'notifications' ? 'Notifiche' : 'Informazioni su BIN'}</Text>
             <View style={styles.headerSpacer} />
           </View>
           <ScrollView contentContainerStyle={styles.infoContent}>
-            {infoPage === 'privacy' ? (
+            {infoPage === 'notifications' ? (
+              <>
+                <Text style={styles.infoHeading}>Resta aggiornato su BIN</Text>
+                <Text style={styles.infoText}>Nel Centro notifiche troverai sempre le conferme delle tue segnalazioni, gli esiti delle verifiche e gli aggiornamenti sui punti che hai inserito.</Text>
+                <View style={styles.pushSettingCard}>
+                  <View style={styles.pushSettingCopy}>
+                    <Text style={styles.pushSettingTitle}>Notifiche push</Text>
+                    <Text style={styles.pushSettingSubtitle}>{pushBusy ? 'Aggiornamento in corso…' : pushEnabled === null ? 'Accedi a BIN per gestire le notifiche.' : pushEnabled ? 'Attive: riceverai gli avvisi anche quando BIN è chiusa.' : 'Disattivate: continuerai a trovare gli avvisi dentro BIN.'}</Text>
+                  </View>
+                  <Switch
+                    value={pushEnabled === true}
+                    onValueChange={onPushToggle}
+                    disabled={pushBusy || pushEnabled === null}
+                    trackColor={{ false: '#D8E0D9', true: '#8DB69A' }}
+                    thumbColor={pushEnabled ? '#204B3A' : '#FFFFFF'}
+                    accessibilityLabel="Attiva o disattiva le notifiche push"
+                  />
+                </View>
+                <Text style={styles.infoText}>Puoi modificare questa scelta in qualsiasi momento. Se neghi il permesso al sistema operativo, potrai riattivarlo anche dalle impostazioni del dispositivo.</Text>
+                <Text style={styles.infoText}>Le notifiche interne a BIN restano disponibili anche se disattivi le notifiche push.</Text>
+              </>
+            ) : infoPage === 'privacy' ? (
               <>
                 <Text style={styles.infoHeading}>Riconoscimento con intelligenza artificiale</Text>
                 <Text style={styles.infoText}>Quando scegli di riconoscere una foto con AI, BIN ti chiede prima un consenso esplicito. Solo dopo la conferma l’immagine viene inviata temporaneamente a Google Gemini per suggerire la categoria e la sottocategoria del punto.</Text>
@@ -144,6 +177,10 @@ const styles = StyleSheet.create({
   footerLogo: { color: '#204B3A', fontSize: 28, fontWeight: '900', fontFamily: FONT_FAMILY },
   footerText: { color: '#8A9A90', fontSize: 12, marginTop: 2, fontFamily: FONT_FAMILY },
   infoContent: { padding: 22, paddingBottom: 44 },
+  pushSettingCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 17, padding: 16, marginTop: 8, marginBottom: 18, gap: 12 },
+  pushSettingCopy: { flex: 1 },
+  pushSettingTitle: { color: '#204B3A', fontSize: 15, fontWeight: '800', fontFamily: FONT_FAMILY },
+  pushSettingSubtitle: { color: '#78877D', fontSize: 11, lineHeight: 16, marginTop: 5, fontFamily: FONT_FAMILY },
   infoHeading: { color: '#204B3A', fontSize: 17, fontWeight: '800', lineHeight: 23, marginBottom: 12, marginTop: 8, fontFamily: FONT_FAMILY },
   infoText: { color: '#53665A', fontSize: 14, lineHeight: 22, marginBottom: 17, fontFamily: FONT_FAMILY },
   aboutLogo: { color: '#204B3A', fontSize: 38, fontWeight: '900', marginBottom: 18, fontFamily: FONT_FAMILY },
