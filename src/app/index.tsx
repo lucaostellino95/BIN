@@ -408,6 +408,7 @@ export default function HomeScreen() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [mapAppearance, setMapAppearance] = useState<'auto' | 'day' | 'night'>('auto');
+  const [mapAppearanceLoaded, setMapAppearanceLoaded] = useState(false);
   const systemColorScheme = useColorScheme();
   const effectiveMapAppearance = mapAppearance === 'auto' ? (systemColorScheme === 'dark' ? 'night' : 'day') : mapAppearance;
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
@@ -415,11 +416,12 @@ export default function HomeScreen() {
   useEffect(() => {
     AsyncStorage.getItem('bin_map_appearance').then((value) => {
       if (value === 'auto' || value === 'day' || value === 'night') setMapAppearance(value);
-    }).catch(() => undefined);
+    }).catch(() => undefined).finally(() => setMapAppearanceLoaded(true));
   }, []);
   useEffect(() => {
+    if (!mapAppearanceLoaded) return;
     AsyncStorage.setItem('bin_map_appearance', mapAppearance).catch(() => undefined);
-  }, [mapAppearance]);
+  }, [mapAppearance, mapAppearanceLoaded]);
   positionRef.current = position;
   const [mapRef, setMapRef] = useState<MapView | null>(null);
   const [compassHeading, setCompassHeading] = useState(0);
@@ -1295,9 +1297,9 @@ export default function HomeScreen() {
           <UrlTile
             urlTemplate={
               effectiveMapAppearance === 'night'
-                ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+                ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
                 : effectiveMapAppearance === 'day'
-                  ? 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+                  ? 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'
                   : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
             }
             maximumZ={19}
