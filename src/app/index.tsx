@@ -769,17 +769,9 @@ export default function HomeScreen() {
     addPointMapRef.current?.animateToRegion(nextRegion, 500);
   }
 
-  async function openPointCamera() {
-    try {
-      const infoAlreadyShown = await AsyncStorage.getItem('bin_camera_privacy_info_seen');
-      if (infoAlreadyShown !== 'true') {
-        setAddPointStep('cameraInfo');
-        return;
-      }
-      await launchPointCamera();
-    } catch {
-      setAddPointStep('cameraInfo');
-    }
+  function openPointCamera() {
+    // Mostra sempre l'informativa aggiornata prima di aprire la fotocamera.
+    setAddPointStep('cameraInfo');
   }
 
   async function launchPointCamera() {
@@ -820,11 +812,6 @@ export default function HomeScreen() {
   }
 
   async function continueFromCameraInfo() {
-    try {
-      await AsyncStorage.setItem('bin_camera_privacy_info_seen', 'true');
-    } catch {
-      // Se il salvataggio non è disponibile, la schermata informativa potrà ricomparire.
-    }
     await launchPointCamera();
   }
 
