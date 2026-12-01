@@ -460,7 +460,8 @@ export default function HomeScreen() {
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false);
   const markerPressRef = useRef(false);
   const [pointSheetExpanded, setPointSheetExpanded] = useState(false);
-  const [gpsMarkerScreenPosition, setGpsMarkerScreenPosition] = useState<{ x: number; y: number } | null>(null);
+  const gpsMarkerScreenPosition = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const [gpsMarkerVisible, setGpsMarkerVisible] = useState(false);
   const gpsProjectionPendingRef = useRef(false);
   const gpsProjectionQueuedRef = useRef(false);
   const lastGpsProjectionAtRef = useRef(0);
@@ -737,7 +738,7 @@ export default function HomeScreen() {
   async function syncGpsMarkerPosition(force = false) {
     const currentPosition = positionRef.current;
     if (!mapRef || !currentPosition) {
-      setGpsMarkerScreenPosition(null);
+      setGpsMarkerVisible(false);
       return;
     }
 
@@ -747,7 +748,7 @@ export default function HomeScreen() {
     }
 
     const now = Date.now();
-    if (!force && now - lastGpsProjectionAtRef.current < 60) return;
+    if (!force && now - lastGpsProjectionAtRef.current < 32) return;
 
     gpsProjectionPendingRef.current = true;
     lastGpsProjectionAtRef.current = now;
@@ -757,9 +758,10 @@ export default function HomeScreen() {
         latitude: currentPosition.latitude,
         longitude: currentPosition.longitude,
       });
-      setGpsMarkerScreenPosition(point);
+      gpsMarkerScreenPosition.setValue(point);
+      setGpsMarkerVisible(true);
     } catch {
-      setGpsMarkerScreenPosition(null);
+      setGpsMarkerVisible(false);
     } finally {
       gpsProjectionPendingRef.current = false;
       if (gpsProjectionQueuedRef.current) {
@@ -1312,6 +1314,7 @@ export default function HomeScreen() {
             longitudeDelta: 0.008,
           }}
           showsUserLocation={false}
+          maxZoomLevel={19}
           showsMyLocationButton={false}
           showsCompass={false}
           onPress={handleMapTap}
@@ -1369,20 +1372,22 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {gpsMarkerScreenPosition && position && (
-        <View
+      {gpsMarkerVisible && position && (
+        <Animated.View
           pointerEvents="none"
           style={[
             styles.gpsMarkerOverlay,
             {
-              left: gpsMarkerScreenPosition.x - 10,
-              top: gpsMarkerScreenPosition.y - 10,
+              transform: [
+                { translateX: Animated.subtract(gpsMarkerScreenPosition.x, 10) },
+                { translateY: Animated.subtract(gpsMarkerScreenPosition.y, 10) },
+              ],
             },
           ]}
           accessibilityLabel="La tua posizione GPS"
         >
           <View style={styles.gpsMarkerDot} />
-        </View>
+        </Animated.View>
       )}
 
       {selectingDuplicateOnMap && (
@@ -2036,6 +2041,7 @@ export default function HomeScreen() {
                 initialRegion={addPointMapRegion}
                 onRegionChangeComplete={setAddPointMapRegion}
                 showsUserLocation={Boolean(position)}
+                 maxZoomLevel={19}
                 showsMyLocationButton={false}
                 showsCompass={false}
               >
@@ -2500,6 +2506,8 @@ const styles = StyleSheet.create({
   },
   gpsMarkerOverlay: {
     position: 'absolute',
+    left: 0,
+    top: 0,
     width: 20,
     height: 20,
     alignItems: 'center',
