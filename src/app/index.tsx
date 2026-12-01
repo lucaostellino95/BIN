@@ -549,18 +549,19 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
-    if (!supabase) return;
+    const client = supabase;
+    if (!client) return;
 
     let isMounted = true;
 
     async function loadSavedPoints() {
       const [pointsResult, subcategoriesResult] = await Promise.all([
-        supabase
+        client
           .from('points')
           .select('id,category_id,subcategory_id,title,description,location,location_accuracy_m,presence_status,operational_status,record_status,created_by,created_at')
           .neq('record_status', 'archived')
           .geojson(),
-        supabase.from('subcategories').select('id,slug'),
+        client.from('subcategories').select('id,slug'),
       ]);
 
       if (pointsResult.error) throw pointsResult.error;
@@ -1274,7 +1275,7 @@ export default function HomeScreen() {
           showsMyLocationButton={false}
           showsCompass={false}
           onPress={handleMapTap}
-          onRegionChange={syncCompassWithMap}
+          onRegionChange={() => syncCompassWithMap()}
           onRegionChangeComplete={() => syncCompassWithMap(true)}
         >
           <UrlTile
