@@ -460,11 +460,6 @@ export default function HomeScreen() {
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false);
   const markerPressRef = useRef(false);
   const [pointSheetExpanded, setPointSheetExpanded] = useState(false);
-  const gpsMarkerScreenPosition = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const [gpsMarkerVisible, setGpsMarkerVisible] = useState(false);
-  const gpsProjectionPendingRef = useRef(false);
-  const gpsProjectionQueuedRef = useRef(false);
-  const lastGpsProjectionAtRef = useRef(0);
   const { width, height } = useWindowDimensions();
   const isCompactIphone = Platform.OS === 'ios' && width < 600;
 
@@ -735,45 +730,6 @@ export default function HomeScreen() {
       });
   }
 
-  async function syncGpsMarkerPosition(force = false) {
-    const currentPosition = positionRef.current;
-    if (!mapRef || !currentPosition) {
-      setGpsMarkerVisible(false);
-      return;
-    }
-
-    if (gpsProjectionPendingRef.current) {
-      gpsProjectionQueuedRef.current = true;
-      return;
-    }
-
-    const now = Date.now();
-    if (!force && now - lastGpsProjectionAtRef.current < 32) return;
-
-    gpsProjectionPendingRef.current = true;
-    lastGpsProjectionAtRef.current = now;
-
-    try {
-      const point = await mapRef.pointForCoordinate({
-        latitude: currentPosition.latitude,
-        longitude: currentPosition.longitude,
-      });
-      gpsMarkerScreenPosition.setValue(point);
-      setGpsMarkerVisible(true);
-    } catch {
-      setGpsMarkerVisible(false);
-    } finally {
-      gpsProjectionPendingRef.current = false;
-      if (gpsProjectionQueuedRef.current) {
-        gpsProjectionQueuedRef.current = false;
-        syncGpsMarkerPosition(true);
-      }
-    }
-  }
-
-  useEffect(() => {
-    syncGpsMarkerPosition(true);
-  }, [mapRef, position?.latitude, position?.longitude]);
 
   function openPointCard(point: DemoPoint & { latitude: number; longitude: number }) {
     setSelectedPoint(point);
@@ -1313,19 +1269,13 @@ export default function HomeScreen() {
             latitudeDelta: 0.008,
             longitudeDelta: 0.008,
           }}
-          showsUserLocation={false}
+          showsUserLocation={true}
           maxZoomLevel={19}
           showsMyLocationButton={false}
           showsCompass={false}
           onPress={handleMapTap}
-          onRegionChange={() => {
-            syncCompassWithMap();
-            syncGpsMarkerPosition();
-          }}
-          onRegionChangeComplete={() => {
-            syncCompassWithMap(true);
-            syncGpsMarkerPosition(true);
-          }}
+          onRegionChange={syncCompassWithMap}
+          onRegionChangeComplete={() => syncCompassWithMap(true)}
         >
           <UrlTile
             urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -1370,24 +1320,6 @@ export default function HomeScreen() {
               : 'Sto cercando la tua posizione GPS...'}
           </Text>
         </View>
-      )}
-
-      {gpsMarkerVisible && position && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.gpsMarkerOverlay,
-            {
-              transform: [
-                { translateX: Animated.subtract(gpsMarkerScreenPosition.x, 10) },
-                { translateY: Animated.subtract(gpsMarkerScreenPosition.y, 10) },
-              ],
-            },
-          ]}
-          accessibilityLabel="La tua posizione GPS"
-        >
-          <View style={styles.gpsMarkerDot} />
-        </Animated.View>
       )}
 
       {selectingDuplicateOnMap && (
@@ -2504,29 +2436,7 @@ const styles = StyleSheet.create({
   map: {
     ...StyleSheet.absoluteFill,
   },
-  gpsMarkerOverlay: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 20,
-    elevation: 20,
-  },
-  gpsMarkerDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#2585F5',
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    shadowColor: '#000000',
-    shadowOpacity: 0.28,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-  },
+
   loading: {
     flex: 1,
     justifyContent: 'center',
