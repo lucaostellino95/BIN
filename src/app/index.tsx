@@ -1582,13 +1582,12 @@ export default function HomeScreen() {
       </View>
 
       <TouchableOpacity
-        style={{ position: 'absolute', top: 112, right: 18, zIndex: 20, minHeight: 48, paddingLeft: 7, paddingRight: 13, borderRadius: 17, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.13, shadowRadius: 5, borderWidth: 1, borderColor: '#E5ECE5' }}
+        style={{ position: 'absolute', top: 112, right: 18, zIndex: 20, width: 54, height: 58, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.13, shadowRadius: 5, borderWidth: 1, borderColor: '#E5ECE5' }}
         onPress={() => setBinAiOpen(true)}
         activeOpacity={0.8}
         accessibilityLabel="Apri BIN AI"
       >
-        <BinAiMascot width={34} height={42} />
-        <Text style={{ color: '#204B3A', fontSize: 12, fontWeight: '900', marginLeft: 3 }}>BIN AI</Text>
+        <BinAiMascot width={42} height={52} />
       </TouchableOpacity>
 
       <TouchableOpacity
