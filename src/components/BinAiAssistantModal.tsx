@@ -40,7 +40,7 @@ type Props = {
   position: Coordinates;
   onOpenPoint: (point: BinAiPoint) => void;
   onAddPoint: () => void;
-  onResultsChange: (pointIds: string[] | null) => void;
+  onResultsChange: (pointIds: string[] | null, matchingPoints?: BinAiPoint[]) => void;
 };
 
 const CATEGORIES = [
@@ -118,14 +118,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
           message: question,
           history,
           position,
-          points: (position ? [...points].sort((a, b) => distanceMeters(position, a) - distanceMeters(position, b)) : points).slice(0, 100).map((point) => ({
-            id: point.id,
-            categoryId: point.categoryId,
-            title: point.title,
-            subcategoryId: point.subcategoryId,
-            description: point.description,
-            distanceMeters: distanceMeters(position, point),
-          })),
+
         },
       });
 
@@ -152,8 +145,22 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
       const matchingIds = Array.isArray(data?.matchingPointIds)
         ? data.matchingPointIds.filter((id: unknown): id is string => typeof id === 'string')
         : [];
-      let matches = intent === 'search'
-        ? points.filter((point) => matchingIds.includes(point.id))
+      const matchesFromDatabase = Array.isArray(data?.matchingPoints) ? data.matchingPoints : [];
+      let matches: BinAiPoint[] = intent === 'search'
+        ? matchesFromDatabase.flatMap((point: any) => {
+            if (typeof point?.id !== 'string' || typeof point?.title !== 'string' ||
+                typeof point?.subcategoryId !== 'string' ||
+                typeof point?.latitude !== 'number' || typeof point?.longitude !== 'number') return [];
+            return [{
+              id: point.id,
+              categoryId: typeof point.categoryId === 'string' ? point.categoryId : undefined,
+              title: point.title,
+              subcategoryId: point.subcategoryId,
+              description: typeof point.description === 'string' ? point.description : '',
+              latitude: point.latitude,
+              longitude: point.longitude,
+            }];
+          })
         : [];
 
       const radiusMeters = typeof data?.radiusMeters === 'number' &&
@@ -173,7 +180,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
         ? `Ho individuato alcuni punti pertinenti, ma nessuno rientra nel raggio di ${radiusMeters >= 1000 ? `${(radiusMeters / 1000).toLocaleString('it-IT')} km` : `${Math.round(radiusMeters)} m`} dalla tua posizione. Vuoi provare ad ampliare la distanza?`
         : reply;
 
-      onResultsChange(intent === 'search' ? matches.map((point) => point.id) : null);
+      onResultsChange(intent === 'search' ? matches.map((point) => point.id) : null, matches);
       setMessages((current) => [...current, {
         id: `assistant-${Date.now()}-reply`,
         role: 'assistant',
