@@ -1653,7 +1653,10 @@ export default function HomeScreen() {
         onClose={() => setBinAiOpen(false)}
         points={customPoints}
         position={position ? { latitude: position.latitude, longitude: position.longitude } : null}
-        onOpenPoint={(point) => openPointCard(point)}
+        onOpenPoint={(point) => {
+          const selected = customPoints.find((item) => item.id === point.id);
+          if (selected) openPointCard(selected);
+        }}
         onAddPoint={() => { setBinAiOpen(false); openAddPointFlow(); }}
       />
       <NotificationCenterModal
