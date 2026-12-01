@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -84,6 +85,7 @@ function categoryLabel(point: BinAiPoint) {
 export default function BinAiAssistantModal({ visible, onClose, points, position, onOpenPoint, onAddPoint }: Props) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const scrollViewRef = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<Message[]>([{
     id: 'welcome',
     role: 'assistant',
@@ -179,6 +181,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
               </View>
               <TouchableOpacity
                 onPress={() => {
+                  Keyboard.dismiss();
                   setInput('');
                   setMessages([{
                     id: 'welcome',
@@ -192,13 +195,20 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
               >
                 <Text style={{ color: '#315641', fontSize: 10, fontWeight: '800' }}>＋ Nuova ricerca</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={onClose} accessibilityLabel="Chiudi BIN AI" style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#EFF4EF', alignItems: 'center', justifyContent: 'center' }}>
+              <TouchableOpacity onPress={() => { Keyboard.dismiss(); onClose(); }} accessibilityLabel="Chiudi BIN AI" style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#EFF4EF', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: '#315641', fontSize: 25, lineHeight: 28 }}>×</Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            ref={scrollViewRef}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ padding: 16, paddingBottom: 20, flexGrow: 1 }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
+          >
             {messages.map((message) => (
               <View key={message.id} style={{ alignSelf: message.role === 'user' ? 'flex-end' : 'stretch', maxWidth: message.role === 'user' ? '88%' : '100%', marginBottom: 12 }}>
                 <View style={{ backgroundColor: message.role === 'user' ? '#204B3A' : '#FFFFFF', borderRadius: 17, borderTopRightRadius: message.role === 'user' ? 5 : 17, borderTopLeftRadius: message.role === 'assistant' ? 5 : 17, paddingHorizontal: 14, paddingVertical: 12, borderWidth: message.role === 'assistant' ? 1 : 0, borderColor: '#E7EEE7' }}>
