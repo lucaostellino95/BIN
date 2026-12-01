@@ -29,6 +29,7 @@ import AuthModal from '../components/AuthModal';
 import SettingsModal from '../components/SettingsModal';
 import MyActivityModal from '../components/MyActivityModal';
 import NotificationCenterModal from '../components/NotificationCenterModal';
+import BinAiMascot from '../components/BinAiMascot';
 import { disablePushNotifications, enablePushNotifications, getPushPreference, isPushRuntimeReady, savePushPromptChoice } from '../lib/notifications';
 
 
@@ -2431,6 +2432,10 @@ export default function HomeScreen() {
             </View>
           ) : addPointStep === 'cameraResult' ? (
             <View style={{ flex: 1, justifyContent: 'center', paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
+              <View style={{ alignItems: 'center', marginBottom: 8 }}>
+                <BinAiMascot width={112} height={134} />
+                <Text style={{ color: '#64806B', fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginTop: -2 }}>BIN AI</Text>
+              </View>
               <Text style={{ color: '#204B3A', fontSize: 22, fontWeight: '800', textAlign: 'center', marginBottom: 12 }}>Foto acquisita</Text>
               <Text style={{ color: '#647568', fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 20 }}>
                 {newPointPhotoUri ? 'La foto è pronta. Puoi chiedere a BIN di suggerire categoria e sottocategoria oppure proseguire senza inviarla a Google.' : 'Non è stata acquisita una foto. Puoi comunque completare l’inserimento manualmente.'}
@@ -2441,7 +2446,7 @@ export default function HomeScreen() {
                 </Text>
               </View>
               <TouchableOpacity onPress={requestAiPhotoClassification} disabled={!newPointPhotoUri || aiClassificationLoading} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center', opacity: aiClassificationLoading ? 0.7 : 1, marginBottom: 8 }}>
-                {aiClassificationLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>Riconosci con AI</Text>}
+                {aiClassificationLoading ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><ActivityIndicator color="#FFFFFF" /><Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>BIN sta analizzando…</Text></View> : <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>Riconosci con AI</Text>}
               </TouchableOpacity>
               <TouchableOpacity onPress={openManualPointEntry} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#E8EFE9', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: '#204B3A', fontSize: 13, fontWeight: '800' }}>Continua manualmente</Text>
