@@ -413,6 +413,12 @@ function distanceBetweenMeters(latitude1: number, longitude1: number, latitude2:
   return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function formatDistanceLabel(meters: number) {
+  return meters < 1000
+    ? `${Math.round(meters)} m`
+    : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
 function distanceLimitMeters(distance: string) {
   if (distance === 'Tutti') return Number.POSITIVE_INFINITY;
   const value = Number.parseFloat(distance);
@@ -2017,6 +2023,13 @@ export default function HomeScreen() {
                     {CATEGORIES.flatMap((category) => category.subcategories)
                       .find((subcategory) => subcategory.id === selectedPoint.subcategoryId)?.label}
                   </Text>
+                  {position && (
+                    <View style={{ alignSelf: 'flex-start', marginTop: 7, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: '#EAF2EB' }}>
+                      <Text style={{ color: '#315641', fontSize: 12, fontWeight: '700' }}>
+                        A {formatDistanceLabel(distanceBetweenMeters(position.latitude, position.longitude, selectedPoint.latitude, selectedPoint.longitude))} da te
+                      </Text>
+                    </View>
+                  )}
                 </View>
               </View>
               <TouchableOpacity activeOpacity={1}
