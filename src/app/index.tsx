@@ -1108,7 +1108,7 @@ export default function HomeScreen() {
 
     Alert.alert(
       'Consenso all’invio della foto',
-      'Se scegli Continua, la foto verrà inviata temporaneamente a Google Gemini per suggerire categoria e sottocategoria. Stiamo usando il piano gratuito: Google può utilizzare i contenuti inviati per migliorare i propri servizi. BIN non salverà la foto nella scheda del punto né la pubblicherà. Puoi rifiutare e inserire tutto manualmente.',
+      'Se scegli Continua, la foto verrà inviata temporaneamente a Google Gemini per suggerire categoria, sottocategoria, nome e descrizione del punto. Stiamo usando il piano gratuito: Google può utilizzare i contenuti inviati per migliorare i propri servizi. BIN non salverà la foto nella scheda del punto né la pubblicherà. Puoi rifiutare e inserire tutto manualmente.',
       [
         { text: 'No, continua manualmente', style: 'cancel' },
         {
@@ -1147,12 +1147,16 @@ export default function HomeScreen() {
         }
         setNewPointCategory(category.id);
         setNewPointSubcategory(subcategory.id);
+        const suggestedTitle = typeof data?.title === 'string' ? data.title.trim().slice(0, 70) : '';
+        const suggestedDescription = typeof data?.description === 'string' ? data.description.trim().slice(0, 300) : '';
+        if (suggestedTitle) setNewPointName(suggestedTitle);
+        if (suggestedDescription) setNewPointDescription(suggestedDescription);
         setNewPointPhotoBase64(null);
         setNewPointPhotoUri(null);
         setAddPointStep('manual');
         Alert.alert(
-          'Suggerimento AI pronto',
-          `BIN suggerisce: ${category.label} → ${subcategory.label}. Verifica il suggerimento e modificalo se necessario.`
+          'Bozza AI pronta',
+          `BIN suggerisce: ${category.label} → ${subcategory.label}. Ha preparato anche una proposta di nome e descrizione: controlla i campi e modifica tutto ciò che vuoi prima di aggiungere il punto.`
         );
       } else {
         setNewPointPhotoBase64(null);
@@ -2496,7 +2500,7 @@ export default function HomeScreen() {
               </View>
               <Text style={{ color: '#204B3A', fontSize: 22, fontWeight: '800', textAlign: 'center', marginBottom: 12 }}>Foto acquisita</Text>
               <Text style={{ color: '#647568', fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 20 }}>
-                {newPointPhotoUri ? 'La foto è pronta. Puoi chiedere a BIN di suggerire categoria e sottocategoria oppure proseguire senza inviarla a Google.' : 'Non è stata acquisita una foto. Puoi comunque completare l’inserimento manualmente.'}
+                {newPointPhotoUri ? 'La foto è pronta. Puoi chiedere a BIN di suggerire categoria, sottocategoria, nome e descrizione oppure proseguire senza inviarla a Google.' : 'Non è stata acquisita una foto. Puoi comunque completare l’inserimento manualmente.'}
               </Text>
               <View style={{ backgroundColor: '#F1F5F1', borderRadius: 15, padding: 15, marginBottom: 22 }}>
                 <Text style={{ color: '#315641', fontSize: 12, lineHeight: 19 }}>
