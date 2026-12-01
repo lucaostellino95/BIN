@@ -1657,6 +1657,7 @@ export default function HomeScreen() {
         onClose={() => { setBinAiHighlightedPointIds(null); setBinAiOpen(false); }}
         onResultsChange={(pointIds) => {
           setBinAiHighlightedPointIds(pointIds);
+          if (pointIds === null) return;
           const matchingPoints = customPoints.filter((point) => pointIds.includes(point.id));
           if (matchingPoints.length === 1) {
             mapRef?.animateToRegion({ latitude: matchingPoints[0].latitude, longitude: matchingPoints[0].longitude, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 650);
