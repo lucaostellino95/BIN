@@ -43,6 +43,7 @@ type Props = {
   position: Coordinates;
   onOpenPoint: (point: BinAiPoint) => void;
   onAddPoint: () => void;
+  onReturnToReport?: () => void;
   onResultsChange: (pointIds: string[] | null, matchingPoints?: BinAiPoint[]) => void;
 };
 
@@ -86,7 +87,7 @@ function categoryLabel(point: BinAiPoint) {
     ?? point.subcategoryId.replace(/-/g, ' ');
 }
 
-export default function BinAiAssistantModal({ visible, onClose, points, contextPoint, position, onOpenPoint, onAddPoint, onResultsChange }: Props) {
+export default function BinAiAssistantModal({ visible, onClose, points, contextPoint, position, onOpenPoint, onAddPoint, onReturnToReport, onResultsChange }: Props) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -305,6 +306,16 @@ export default function BinAiAssistantModal({ visible, onClose, points, contextP
                 <Text style={{ color: '#204B3A', fontSize: 19, fontWeight: '900' }}>BIN AI</Text>
                 <Text style={{ color: '#789080', fontSize: 11, marginTop: 3 }}>Il tuo assistente sulla mappa</Text>
               </View>
+              {contextPoint && onReturnToReport ? (
+                <TouchableOpacity
+                  onPress={() => { Keyboard.dismiss(); onReturnToReport(); }}
+                  accessibilityLabel="Torna al modulo Contribuisci"
+                  activeOpacity={0.75}
+                  style={{ minHeight: 36, paddingHorizontal: 9, borderRadius: 12, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center', marginRight: 6 }}
+                >
+                  <Text style={{ color: '#315641', fontSize: 10, fontWeight: '800' }}>‹ Contribuisci</Text>
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
                 onPress={() => {
                   Keyboard.dismiss();
