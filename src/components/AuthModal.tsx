@@ -263,6 +263,10 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
 
   function closeModal() {
     setRecoveryVisible(false);
+    setMode('signin');
+    setPassword('');
+    setPasswordVisible(false);
+    setNotice('');
     onClose();
   }
 
@@ -426,10 +430,10 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
                         </Text>}
                   </TouchableOpacity>
 
-                  {mode === 'recover' && (
+                  {(mode === 'recover' || mode === 'update-password') && (
                     <TouchableOpacity
                       style={styles.linkButton}
-                      onPress={() => { setMode('signin'); setNotice(''); }}
+                      onPress={() => { setMode('signin'); setPassword(''); setNotice(''); }}
                       accessibilityRole="button"
                     >
                       <Text style={styles.linkText}>Torna all’accesso</Text>
