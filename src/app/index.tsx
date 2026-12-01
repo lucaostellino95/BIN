@@ -144,15 +144,16 @@ type DemoPoint = {
 };
 
 const DEMO_POINTS: DemoPoint[] = [
-  { id: 'demo-1', title: 'Fontanella di prova', subcategoryId: 'fontanelle', icon: '◆', description: 'Punto dimostrativo: fontanella pubblica.', latitudeOffset: 0.0011, longitudeOffset: 0.0007 },
-  { id: 'demo-2', title: 'Cestino di prova', subcategoryId: 'cestini', icon: '▤', description: 'Punto dimostrativo: cestino pubblico.', latitudeOffset: -0.0010, longitudeOffset: 0.0011 },
-  { id: 'demo-3', title: 'Panchina di prova', subcategoryId: 'panchine', icon: '▰', description: 'Punto dimostrativo: panchina.', latitudeOffset: 0.0004, longitudeOffset: -0.0015 },
-  { id: 'demo-4', title: 'Bagno pubblico di prova', subcategoryId: 'bagni-pubblici', icon: 'WC', description: 'Punto dimostrativo: bagno pubblico.', latitudeOffset: -0.0018, longitudeOffset: -0.0005 },
-  { id: 'demo-5', title: 'Area cani di prova', subcategoryId: 'aree-cani', icon: '♧', description: 'Punto dimostrativo: area dedicata ai cani.', latitudeOffset: 0.0020, longitudeOffset: 0.0018 },
-  { id: 'demo-6', title: 'Parcheggio gratuito di prova', subcategoryId: 'parcheggi-gratuiti', icon: 'P', description: 'Punto dimostrativo: parcheggio gratuito.', latitudeOffset: -0.0022, longitudeOffset: 0.0016 },
-  { id: 'demo-10', title: 'Parcheggio a pagamento di prova', subcategoryId: 'parcheggi-pagamento', icon: 'P', description: 'Punto dimostrativo: parcheggio a pagamento.', latitudeOffset: -0.0030, longitudeOffset: 0.0023 }, 
-  { id: 'demo-8', title: 'DAE di prova', subcategoryId: 'dae', icon: 'AED', description: 'Punto dimostrativo: defibrillatore.', latitudeOffset: -0.0027, longitudeOffset: -0.0018 },
-  { id: 'demo-9', title: 'Rampa accessibile di prova', subcategoryId: 'rampe', icon: '♿', description: 'Punto dimostrativo: rampa per l’accessibilità.', latitudeOffset: 0.0002, longitudeOffset: 0.0028 },
+  // Punti di test volutamente distribuiti tra circa 5 e 35 km dalla posizione GPS.
+  { id: 'demo-1', title: 'Fontanella di prova', subcategoryId: 'fontanelle', icon: '◆', description: 'Punto dimostrativo: fontanella pubblica.', latitudeOffset: 0.045, longitudeOffset: 0.018 },
+  { id: 'demo-2', title: 'Cestino di prova', subcategoryId: 'cestini', icon: '▤', description: 'Punto dimostrativo: cestino pubblico.', latitudeOffset: -0.068, longitudeOffset: 0.028 },
+  { id: 'demo-3', title: 'Panchina di prova', subcategoryId: 'panchine', icon: '▰', description: 'Punto dimostrativo: panchina.', latitudeOffset: 0.082, longitudeOffset: -0.052 },
+  { id: 'demo-4', title: 'Bagno pubblico di prova', subcategoryId: 'bagni-pubblici', icon: 'WC', description: 'Punto dimostrativo: bagno pubblico.', latitudeOffset: -0.092, longitudeOffset: -0.065 },
+  { id: 'demo-5', title: 'Area cani di prova', subcategoryId: 'aree-cani', icon: '♧', description: 'Punto dimostrativo: area dedicata ai cani.', latitudeOffset: 0.158, longitudeOffset: 0.092 },
+  { id: 'demo-6', title: 'Parcheggio gratuito di prova', subcategoryId: 'parcheggi-gratuiti', icon: 'P', description: 'Punto dimostrativo: parcheggio gratuito.', latitudeOffset: -0.215, longitudeOffset: 0.128 },
+  { id: 'demo-10', title: 'Parcheggio a pagamento di prova', subcategoryId: 'parcheggi-pagamento', icon: 'P', description: 'Punto dimostrativo: parcheggio a pagamento.', latitudeOffset: -0.278, longitudeOffset: -0.176 },
+  { id: 'demo-8', title: 'DAE di prova', subcategoryId: 'dae', icon: 'AED', description: 'Punto dimostrativo: defibrillatore.', latitudeOffset: -0.034, longitudeOffset: -0.158 },
+  { id: 'demo-9', title: 'Rampa accessibile di prova', subcategoryId: 'rampe', icon: '♿', description: 'Punto dimostrativo: rampa per l’accessibilità.', latitudeOffset: 0.112, longitudeOffset: 0.226 },
 ];
 
 const PIN_COLORS: Record<string, string> = {
@@ -1658,17 +1659,17 @@ export default function HomeScreen() {
         onResultsChange={(pointIds) => {
           setBinAiHighlightedPointIds(pointIds);
           if (pointIds === null) return;
-          const matchingPoints = customPoints.filter((point) => pointIds.includes(point.id));
+          const matchingPoints = demoPoints.filter((point) => pointIds.includes(point.id));
           if (matchingPoints.length === 1) {
             mapRef?.animateToRegion({ latitude: matchingPoints[0].latitude, longitude: matchingPoints[0].longitude, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 650);
           } else if (matchingPoints.length > 1) {
             mapRef?.fitToCoordinates(matchingPoints.map((point) => ({ latitude: point.latitude, longitude: point.longitude })), { edgePadding: { top: 150, right: 70, bottom: 190, left: 70 }, animated: true });
           }
         }}
-        points={customPoints}
+        points={demoPoints}
         position={position ? { latitude: position.latitude, longitude: position.longitude } : null}
         onOpenPoint={(point) => {
-          const selected = customPoints.find((item) => item.id === point.id);
+          const selected = demoPoints.find((item) => item.id === point.id);
           if (selected) openPointCard(selected);
         }}
         onAddPoint={() => { setBinAiHighlightedPointIds(null); setBinAiOpen(false); openAddPointFlow(); }}
