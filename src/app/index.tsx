@@ -424,7 +424,7 @@ export default function HomeScreen() {
   const [myActivityModalOpen, setMyActivityModalOpen] = useState(false);
   const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
   const [binAiOpen, setBinAiOpen] = useState(false);
-  const [binAiHighlightedPointIds, setBinAiHighlightedPointIds] = useState<string[]>([]);
+  const [binAiHighlightedPointIds, setBinAiHighlightedPointIds] = useState<string[] | null>(null);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
@@ -1491,7 +1491,7 @@ export default function HomeScreen() {
 
   const mapPoints = selectingDuplicateOnMap
     ? demoPoints
-    : binAiHighlightedPointIds.length > 0
+    : binAiHighlightedPointIds !== null
       ? demoPoints.filter((point) => binAiHighlightedPointIds.includes(point.id))
       : visibleDemoPoints;
 
@@ -1654,7 +1654,7 @@ export default function HomeScreen() {
       />
       <BinAiAssistantModal
         visible={binAiOpen}
-        onClose={() => { setBinAiHighlightedPointIds([]); setBinAiOpen(false); }}
+        onClose={() => { setBinAiHighlightedPointIds(null); setBinAiOpen(false); }}
         onResultsChange={(pointIds) => {
           setBinAiHighlightedPointIds(pointIds);
           const matchingPoints = customPoints.filter((point) => pointIds.includes(point.id));
