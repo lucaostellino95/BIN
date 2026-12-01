@@ -107,6 +107,8 @@ matchingPointIds deve contenere al massimo 6 ID esatti presenti nei punti ricevu
       return json({ error: "BIN AI ha raggiunto temporaneamente il limite gratuito di richieste. Riprova tra poco." }, 429);
     }
     if (!geminiResponse.ok) {
+      const errorDetails = await geminiResponse.text();
+      console.error("Gemini API error", geminiResponse.status, errorDetails.slice(0, 1200));
       return json({ error: "Gemini non è momentaneamente disponibile. Riprova tra poco." }, 502);
     }
 
@@ -152,6 +154,7 @@ matchingPointIds deve contenere al massimo 6 ID esatti presenti nei punti ricevu
     if (error instanceof DOMException && error.name === "TimeoutError") {
       return json({ error: "BIN AI sta impiegando troppo tempo. Riprova tra poco." }, 504);
     }
+    console.error("BIN AI unexpected error", error instanceof Error ? error.message : String(error));
     return json({ error: "BIN AI non è momentaneamente disponibile." }, 500);
   }
 });
