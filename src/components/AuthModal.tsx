@@ -775,5 +775,6 @@ const styles = StyleSheet.create({
   accountActionCopy: { flex: 1, paddingVertical: 10 },
   accountActionTitle: { color: '#315641', fontSize: 13, fontWeight: '800' },
   accountActionSubtitle: { color: '#829087', fontSize: 10, marginTop: 4 },
+  chevron: { color: '#789080', fontSize: 24, lineHeight: 26, marginLeft: 10 },
   accountForm: { paddingVertical: 13, paddingBottom: 16 },
 });
