@@ -137,8 +137,18 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
       return searchWords.length > 0 && searchWords.some((word) => searchable.includes(word));
     });
 
+    const radiusMatch = normalized.match(/(?:entro|nel raggio di|raggio di|nel raggio|fino a|a circa|a)\\s*(\\d+(?:[.,]\\d+)?)\\s*(km|chilometri|chilometro|m|metri|metro)\\b/);
+    const requestedRadiusMeters = radiusMatch
+      ? Number(radiusMatch[1].replace(',', '.')) * (/^(m|metri|metro)$/.test(radiusMatch[2]) ? 1 : 1000)
+      : null;
     const extendedRange = Boolean(matchedCategory && matchedCategory.ids.some((id) => id === 'aree-cani' || id.startsWith('parcheggi-')));
-    const searchRadius = extendedRange ? 50000 : isExplore ? 2000 : 5000;
+    const defaultRadius = extendedRange ? 50000 : isExplore ? 2000 : 5000;
+    const searchRadius = requestedRadiusMeters !== null && requestedRadiusMeters > 0
+      ? requestedRadiusMeters
+      : defaultRadius;
+    const searchRadiusLabel = searchRadius >= 1000
+      ? `${Number((searchRadius / 1000).toFixed(1)).toLocaleString('it-IT')} km`
+      : `${Math.round(searchRadius)} m`;
 
     if (position) {
       matches = matches
@@ -162,8 +172,8 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
         .map((item) => item.point);
     } else if (matchedCategory) {
       response = matches.length
-        ? `Ho cercato ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti presenti in BIN${position ? (extendedRange ? ' entro 50 km da te' : ' entro 5 km da te') : ''}. Ecco cosa risulta:`
-        : `Al momento non trovo ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti caricati${position ? (extendedRange ? ' entro 50 km dalla tua posizione' : ' entro 5 km dalla tua posizione') : ''}. Puoi provare un’altra categoria oppure aiutare la community ad aggiungerne uno.`;
+        ? `Ho cercato ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti presenti in BIN${position ? ` entro ${searchRadiusLabel} da te` : ''}. Ecco cosa risulta:`
+        : `Al momento non trovo ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti caricati${position ? ` entro ${searchRadiusLabel} dalla tua posizione` : ''}. Puoi provare un’altra categoria oppure aiutare la community ad aggiungerne uno.`;
     } else {
       response = matches.length
         ? 'Ho trovato questi punti che potrebbero corrispondere alla tua richiesta:'
