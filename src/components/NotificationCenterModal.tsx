@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../lib/supabase';
+import Svg, { Path } from 'react-native-svg';
 
 type NotificationRow = {
   id: string;
@@ -138,7 +139,7 @@ export default function NotificationCenterModal({ visible, onClose, onUnreadCoun
           {!!error ? <View style={styles.empty}><Text style={styles.error}>{error}</Text></View> : null}
           {!loading && !error && items.length === 0 ? (
             <View style={styles.empty}>
-              <Text style={styles.emptyIcon}>♧</Text>
+              <View style={styles.emptyIcon}><Svg width={42} height={42} viewBox="0 0 24 24"><Path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" fill="none" stroke="#315641" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /><Path d="M10 21h4" fill="none" stroke="#315641" strokeWidth={1.6} strokeLinecap="round" /></Svg></View>
               <Text style={styles.emptyTitle}>Ancora nessuna notifica</Text>
               <Text style={styles.muted}>Qui troverai le conferme delle tue segnalazioni e gli aggiornamenti sui punti che hai inserito.</Text>
             </View>
@@ -175,7 +176,7 @@ const styles = StyleSheet.create({
   content: { padding: 18, paddingBottom: 40 },
   center: { alignItems: 'center', padding: 30, gap: 10 },
   empty: { backgroundColor: '#FFFFFF', borderRadius: 17, padding: 22, marginTop: 8, alignItems: 'center' },
-  emptyIcon: { color: '#315641', fontSize: 34, marginBottom: 8 },
+  emptyIcon: { width: 68, height: 68, borderRadius: 22, backgroundColor: '#EAF1EB', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   emptyTitle: { color: '#204B3A', fontSize: 16, fontWeight: '800', marginBottom: 7, fontFamily: FONT },
   muted: { color: '#78877D', fontSize: 13, lineHeight: 19, textAlign: 'center', fontFamily: FONT },
   error: { color: '#A33B36', fontSize: 13, lineHeight: 19, fontFamily: FONT },
