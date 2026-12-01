@@ -405,6 +405,8 @@ function distanceLimitMeters(distance: string) {
 export default function HomeScreen() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
+  const positionRef = useRef<Location.LocationObjectCoords | null>(position);
+  positionRef.current = position;
   const [mapRef, setMapRef] = useState<MapView | null>(null);
   const [compassHeading, setCompassHeading] = useState(0);
   const [compassResetting, setCompassResetting] = useState(false);
@@ -733,7 +735,8 @@ export default function HomeScreen() {
   }
 
   async function syncGpsMarkerPosition(force = false) {
-    if (!mapRef || !position) {
+    const currentPosition = positionRef.current;
+    if (!mapRef || !currentPosition) {
       setGpsMarkerScreenPosition(null);
       return;
     }
@@ -751,8 +754,8 @@ export default function HomeScreen() {
 
     try {
       const point = await mapRef.pointForCoordinate({
-        latitude: position.latitude,
-        longitude: position.longitude,
+        latitude: currentPosition.latitude,
+        longitude: currentPosition.longitude,
       });
       setGpsMarkerScreenPosition(point);
     } catch {
