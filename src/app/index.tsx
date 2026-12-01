@@ -1584,7 +1584,22 @@ export default function HomeScreen() {
         activeOpacity={0.75}
         accessibilityLabel="Impostazioni"
       >
-        <Text style={styles.settingsIcon}>⚙</Text>
+        <Svg width={25} height={25} viewBox="0 0 24 24">
+          <Path
+            d="M19.14 12.94a7.5 7.5 0 0 0 0-1.88l2.03-1.58-1.92-3.32-2.39.96a7.3 7.3 0 0 0-1.63-.94L14.87 3h-3.84l-.36 3.18c-.59.23-1.14.55-1.63.94l-2.39-.96-1.92 3.32 2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58 1.92 3.32 2.39-.96c.49.39 1.04.71 1.63.94l.36 3.18h3.84l.36-3.18c.59-.23 1.14-.55 1.63-.94l2.39.96 1.92-3.32-2.03-1.58Z"
+            fill="none"
+            stroke="#315641"
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"
+            fill="none"
+            stroke="#315641"
+            strokeWidth={1.5}
+          />
+        </Svg>
       </TouchableOpacity>
 
       <TouchableOpacity
