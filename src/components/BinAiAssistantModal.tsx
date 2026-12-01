@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import BinAiMascot from './BinAiMascot';
+import { supabase } from '../lib/supabase';
 
 export type BinAiPoint = {
   id: string;
@@ -96,98 +97,104 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
     text: 'Ciao! Sono BIN AI 🤖\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
   }]);
 
-  const nearbyCount = useMemo(() => points.filter((point) => distanceMeters(position, point) <= 2000).length, [points, position]);
-
-  function sendMessage(rawText: string) {
+  async function sendMessage(rawText: string) {
     const question = rawText.trim();
     if (!question || busy) return;
-    const normalized = normalize(question);
+
     setInput('');
-    setMessages((current) => [...current, { id: `user-${Date.now()}`, role: 'user', text: question }]);
+    const userMessage: Message = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      text: question,
+    };
+    const history = [...messages, userMessage]
+      .slice(-9)
+      .map((item) => ({ role: item.role, text: item.text }));
 
-    if (/(segnala|segnalare|aggiungi|aggiungere|inserisci|inserire|nuovo punto)/.test(normalized)) {
-      setMessages((current) => [...current, {
-        id: `assistant-${Date.now()}`,
-        role: 'assistant',
-        text: 'Certo! Ti accompagno nel flusso di BIN per aggiungere un nuovo punto. Potrai scegliere la posizione e usare la fotocamera con il riconoscimento AI oppure inserire tutto manualmente.',
-      }]);
-      setBusy(true);
-      setTimeout(() => {
-        setBusy(false);
-        onAddPoint();
-      }, 250);
-      return;
-    }
+    setMessages((current) => [...current, userMessage]);
+    setBusy(true);
 
-    const matchedCategory = [...CATEGORIES].sort((a, b) => {
-      const aSpecific = a.label === 'Parcheggi' ? 0 : 1;
-      const bSpecific = b.label === 'Parcheggi' ? 0 : 1;
-      return bSpecific - aSpecific;
-    }).find((category) =>
-      category.words.some((word) => normalized.includes(normalize(word))) ||
-      category.ids.some((id) => normalized.includes(normalize(id.replace(/-/g, ' '))))
-    );
+    try {
+      if (!supabase) throw new Error('Supabase non configurato');
 
-    const isExplore = /(cosa c.e|cosa trovo|intorno|nei dintorni|qui vicino|zona|servizi vicino|esplora)/.test(normalized);
-    const searchWords = normalized.split(/\s+/).filter((word) => word.length > 2 && !['dove', 'trovo', 'trovare', 'vicino', 'vicini', 'vicina', 'vicine', 'intorno', 'nella', 'nelle', 'della', 'delle', 'dello', 'degli', 'alla', 'alle', 'per', 'una', 'uno', 'che', 'sono', 'puoi', 'mostra', 'cerca'].includes(word));
+      const { data, error } = await supabase.functions.invoke('bin-ai-assistant', {
+        body: {
+          message: question,
+          history,
+          position,
+          points: points.slice(0, 100).map((point) => ({
+            id: point.id,
+            categoryId: point.categoryId,
+            title: point.title,
+            subcategoryId: point.subcategoryId,
+            description: point.description,
+            distanceMeters: distanceMeters(position, point),
+          })),
+        },
+      });
 
-    let matches = points.filter((point) => {
-      if (matchedCategory) return matchedCategory.ids.includes(point.subcategoryId);
-      const searchable = normalize(`${point.title} ${point.description} ${point.subcategoryId}`);
-      return searchWords.length > 0 && searchWords.some((word) => searchable.includes(word));
-    });
+      if (error) throw error;
 
-    const radiusMatch = normalized.match(/(?:entro|nel raggio di|raggio di|nel raggio|fino a|a circa|a)\s*(\d+(?:[.,]\d+)?)\s*(km|chilometri|chilometro|m|metri|metro)\b/);
-    const requestedRadiusMeters = radiusMatch
-      ? Number(radiusMatch[1].replace(',', '.')) * (/^(m|metri|metro)$/.test(radiusMatch[2]) ? 1 : 1000)
-      : null;
-    const extendedRange = Boolean(matchedCategory && matchedCategory.ids.some((id) => id === 'aree-cani' || id.startsWith('parcheggi-')));
-    const defaultRadius = extendedRange ? 50000 : isExplore ? 2000 : 5000;
-    const searchRadius = requestedRadiusMeters !== null && requestedRadiusMeters > 0
-      ? requestedRadiusMeters
-      : defaultRadius;
-    const searchRadiusLabel = searchRadius >= 1000
-      ? `${Number((searchRadius / 1000).toFixed(1)).toLocaleString('it-IT')} km`
-      : `${Math.round(searchRadius)} m`;
+      const reply = typeof data?.reply === 'string' && data.reply.trim()
+        ? data.reply.trim()
+        : 'Sono qui! Dimmi cosa ti serve.';
+      const intent = data?.intent === 'add_point' || data?.intent === 'search'
+        ? data.intent
+        : 'chat';
 
-    if (position) {
+      if (intent === 'add_point') {
+        onResultsChange(null);
+        setMessages((current) => [...current, {
+          id: `assistant-${Date.now()}-reply`,
+          role: 'assistant',
+          text: reply,
+        }]);
+        setTimeout(() => onAddPoint(), 350);
+        return;
+      }
+
+      const matchingIds = Array.isArray(data?.matchingPointIds)
+        ? data.matchingPointIds.filter((id: unknown): id is string => typeof id === 'string')
+        : [];
+      let matches = intent === 'search'
+        ? points.filter((point) => matchingIds.includes(point.id))
+        : [];
+
+      const radiusMeters = typeof data?.radiusMeters === 'number' &&
+        Number.isFinite(data.radiusMeters) && data.radiusMeters > 0
+        ? Math.min(data.radiusMeters, 100000)
+        : null;
+
+      if (position && radiusMeters !== null) {
+        matches = matches.filter((point) => distanceMeters(position, point) <= radiusMeters);
+      }
+
       matches = matches
-        .map((point) => ({ point, distance: distanceMeters(position, point) }))
-        .filter((item) => item.distance <= searchRadius)
-        .sort((a, b) => a.distance - b.distance)
-        .map((item) => item.point);
+        .sort((a, b) => distanceMeters(position, a) - distanceMeters(position, b))
+        .slice(0, 6);
+
+      const finalReply = intent === 'search' && matchingIds.length > 0 && matches.length === 0 && position && radiusMeters !== null
+        ? `Ho individuato alcuni punti pertinenti, ma nessuno rientra nel raggio di ${radiusMeters >= 1000 ? `${(radiusMeters / 1000).toLocaleString('it-IT')} km` : `${Math.round(radiusMeters)} m`} dalla tua posizione. Vuoi provare ad ampliare la distanza?`
+        : reply;
+
+      onResultsChange(intent === 'search' ? matches.map((point) => point.id) : null);
+      setMessages((current) => [...current, {
+        id: `assistant-${Date.now()}-reply`,
+        role: 'assistant',
+        text: finalReply,
+        results: matches,
+      }]);
+    } catch (error) {
+      console.warn('BIN AI: richiesta non riuscita', error);
+      onResultsChange(null);
+      setMessages((current) => [...current, {
+        id: `assistant-${Date.now()}-error`,
+        role: 'assistant',
+        text: 'In questo momento non riesco a collegarmi a BIN AI. Controlla la connessione e riprova tra poco. 🤖',
+      }]);
+    } finally {
+      setBusy(false);
     }
-
-    matches = matches.slice(0, 6);
-    let response = '';
-    if (isExplore && !matchedCategory) {
-      response = position
-        ? `Nella mappa BIN ho trovato ${nearbyCount} punti entro 2 km dalla tua posizione. Ecco alcuni dei più vicini:`
-        : 'Posso esplorare i punti già caricati, ma per ordinarli intorno a te mi serve la posizione del telefono.';
-      matches = points
-        .map((point) => ({ point, distance: distanceMeters(position, point) }))
-        .filter((item) => !position || item.distance <= 2000)
-        .sort((a, b) => a.distance - b.distance)
-        .slice(0, 6)
-        .map((item) => item.point);
-    } else if (matchedCategory) {
-      response = matches.length
-        ? `Ho cercato ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti presenti in BIN${position ? ` entro ${searchRadiusLabel} da te` : ''}. Ecco cosa risulta:`
-        : `Al momento non trovo ${matchedCategory.label.toLocaleLowerCase('it-IT')} tra i punti caricati${position ? ` entro ${searchRadiusLabel} dalla tua posizione` : ''}. Puoi provare un’altra categoria oppure aiutare la community ad aggiungerne uno.`;
-    } else {
-      response = matches.length
-        ? 'Ho trovato questi punti che potrebbero corrispondere alla tua richiesta:'
-        : 'Non ho individuato con certezza il servizio che cerchi. Prova a scrivere, per esempio, “fontanella”, “bagno pubblico”, “parcheggio” oppure “area cani”.';
-    }
-
-    onResultsChange(matches.map((point) => point.id));
-
-    setMessages((current) => [...current, {
-      id: `assistant-${Date.now()}-reply`,
-      role: 'assistant',
-      text: response,
-      results: matches,
-    }]);
   }
 
   return (
