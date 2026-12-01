@@ -23,6 +23,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } fro
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../lib/supabase';
 import AuthModal from '../components/AuthModal';
 
 
@@ -433,6 +434,9 @@ export default function HomeScreen() {
   const [newPointName, setNewPointName] = useState('');
   const [newPointDescription, setNewPointDescription] = useState('');
   const [newPointPhotoUri, setNewPointPhotoUri] = useState<string | null>(null);
+  const [newPointPhotoBase64, setNewPointPhotoBase64] = useState<string | null>(null);
+  const [newPointPhotoMimeType, setNewPointPhotoMimeType] = useState('image/jpeg');
+  const [aiClassificationLoading, setAiClassificationLoading] = useState(false);
   const [skipCameraPrivacyInfo, setSkipCameraPrivacyInfo] = useState(false);
   const [newPointPosition, setNewPointPosition] = useState<{ latitude: number; longitude: number; accuracy: number | null } | null>(null);
   const [addPointMapRegion, setAddPointMapRegion] = useState({
@@ -786,6 +790,7 @@ export default function HomeScreen() {
 
   async function launchPointCamera() {
     setNewPointPhotoUri(null);
+    setNewPointPhotoBase64(null);
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
@@ -803,8 +808,9 @@ export default function HomeScreen() {
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
-        quality: 0.75,
+        quality: 0.65,
         exif: false,
+        base64: true,
       });
 
       if (result.canceled) return;
@@ -815,6 +821,8 @@ export default function HomeScreen() {
       }
 
       setNewPointPhotoUri(photoUri);
+      setNewPointPhotoBase64(result.assets?.[0]?.base64 ?? null);
+      setNewPointPhotoMimeType(result.assets?.[0]?.mimeType ?? 'image/jpeg');
       setAddPointStep('cameraResult');
     } catch {
       Alert.alert('Fotocamera non disponibile', 'Non è stato possibile aprire la fotocamera. Puoi comunque inserire il punto manualmente.');
@@ -832,8 +840,95 @@ export default function HomeScreen() {
     await launchPointCamera();
   }
 
+  function requestAiPhotoClassification() {
+    if (!newPointPhotoBase64) {
+      Alert.alert(
+        'Riconoscimento non disponibile',
+        'Non è stato possibile preparare la foto per l’analisi. Puoi continuare manualmente senza inviarla.'
+      );
+      return;
+    }
+    if (!supabase) {
+      Alert.alert(
+        'Servizio non disponibile',
+        'La connessione al servizio BIN non è configurata. Puoi continuare manualmente.'
+      );
+      return;
+    }
+
+    Alert.alert(
+      'Consenso all’invio della foto',
+      'Se scegli Continua, la foto verrà inviata temporaneamente a Google Gemini per suggerire categoria e sottocategoria. Stiamo usando il piano gratuito: Google può utilizzare i contenuti inviati per migliorare i propri servizi. BIN non salverà la foto nella scheda del punto né la pubblicherà. Puoi rifiutare e inserire tutto manualmente.',
+      [
+        { text: 'No, continua manualmente', style: 'cancel' },
+        {
+          text: 'Acconsento e continua',
+          onPress: () => { void classifyNewPointPhoto(); },
+        },
+      ],
+      { cancelable: true }
+    );
+  }
+
+  async function classifyNewPointPhoto() {
+    if (!newPointPhotoBase64 || !supabase || aiClassificationLoading) return;
+    setAiClassificationLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('bin-photo-classifier', {
+        body: {
+          imageBase64: newPointPhotoBase64,
+          mimeType: newPointPhotoMimeType,
+        },
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      if (
+        data?.uncertain !== true &&
+        typeof data?.categoryId === 'string' &&
+        typeof data?.subcategoryId === 'string'
+      ) {
+        const category = CATEGORIES.find((item) => item.id === data.categoryId);
+        const subcategory = category?.subcategories.find((item) => item.id === data.subcategoryId);
+        if (!category || !subcategory) {
+          throw new Error('Suggerimento non riconosciuto');
+        }
+        setNewPointCategory(category.id);
+        setNewPointSubcategory(subcategory.id);
+        setNewPointPhotoBase64(null);
+        setNewPointPhotoUri(null);
+        setAddPointStep('manual');
+        Alert.alert(
+          'Suggerimento AI pronto',
+          `BIN suggerisce: ${category.label} → ${subcategory.label}. Verifica il suggerimento e modificalo se necessario.`
+        );
+      } else {
+        setNewPointPhotoBase64(null);
+        setNewPointPhotoUri(null);
+        setAddPointStep('manual');
+        Alert.alert(
+          'Non sono sicuro del riconoscimento',
+          'Non abbiamo un suggerimento abbastanza affidabile. Scegli tu categoria e sottocategoria: puoi continuare senza problemi.'
+        );
+      }
+    } catch {
+      setNewPointPhotoBase64(null);
+      setNewPointPhotoUri(null);
+      setAddPointStep('manual');
+      Alert.alert(
+        'Riconoscimento temporaneamente non disponibile',
+        'Il servizio AI non ha potuto analizzare la foto. Nessun problema: puoi scegliere categoria e sottocategoria manualmente.'
+      );
+    } finally {
+      setAiClassificationLoading(false);
+    }
+  }
+
   function openManualPointEntry() {
     setNewPointPhotoUri(null);
+    setNewPointPhotoBase64(null);
     setNewPointCategory(null);
     setNewPointSubcategory(null);
     setNewPointName('');
@@ -1865,15 +1960,18 @@ export default function HomeScreen() {
             <View style={{ flex: 1, justifyContent: 'center', paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
               <Text style={{ color: '#204B3A', fontSize: 22, fontWeight: '800', textAlign: 'center', marginBottom: 12 }}>Foto acquisita</Text>
               <Text style={{ color: '#647568', fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 20 }}>
-                {newPointPhotoUri ? 'Lo scatto è disponibile temporaneamente per il passaggio di riconoscimento. Il collegamento al servizio AI è il prossimo step; per ora puoi completare l’inserimento manualmente.' : 'Non è stata acquisita una foto. Puoi comunque completare l’inserimento manualmente.'}
+                {newPointPhotoUri ? 'La foto è pronta. Puoi chiedere a BIN di suggerire categoria e sottocategoria oppure proseguire senza inviarla a Google.' : 'Non è stata acquisita una foto. Puoi comunque completare l’inserimento manualmente.'}
               </Text>
               <View style={{ backgroundColor: '#F1F5F1', borderRadius: 15, padding: 15, marginBottom: 22 }}>
                 <Text style={{ color: '#315641', fontSize: 12, lineHeight: 19 }}>
-                  La foto non verrà salvata nella scheda del punto né pubblicata. Se esci dal flusso, il riferimento temporaneo allo scatto viene eliminato.
+                  La foto non verrà salvata nella scheda del punto né pubblicata. Verrà inviata a Google soltanto se premi il pulsante di riconoscimento e confermi il consenso nella schermata successiva.
                 </Text>
               </View>
-              <TouchableOpacity onPress={openManualPointEntry} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>Continua manualmente</Text>
+              <TouchableOpacity onPress={requestAiPhotoClassification} disabled={!newPointPhotoUri || aiClassificationLoading} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center', opacity: aiClassificationLoading ? 0.7 : 1, marginBottom: 8 }}>
+                {aiClassificationLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>Riconosci con AI</Text>}
+              </TouchableOpacity>
+              <TouchableOpacity onPress={openManualPointEntry} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#E8EFE9', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#204B3A', fontSize: 13, fontWeight: '800' }}>Continua manualmente</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => { setNewPointPhotoUri(null); setAddPointStep('method'); }} style={{ alignSelf: 'center', padding: 14, marginTop: 8 }}>
                 <Text style={{ color: '#64806B', fontSize: 12, fontWeight: '700' }}>Annulla e torna indietro</Text>
