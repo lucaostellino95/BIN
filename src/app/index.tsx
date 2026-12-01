@@ -17,7 +17,6 @@ import {
   ActivityIndicator,
   useWindowDimensions,
   ScrollView,
-  useColorScheme,
 } from 'react-native';
 import MapView, { Marker, UrlTile } from 'react-native-maps';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
@@ -407,21 +406,8 @@ function distanceLimitMeters(distance: string) {
 export default function HomeScreen() {
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
-  const [mapAppearance, setMapAppearance] = useState<'auto' | 'day' | 'night'>('auto');
-  const [mapAppearanceLoaded, setMapAppearanceLoaded] = useState(false);
-  const systemColorScheme = useColorScheme();
-  const effectiveMapAppearance = mapAppearance === 'auto' ? (systemColorScheme === 'dark' ? 'night' : 'day') : mapAppearance;
   const [position, setPosition] = useState<Location.LocationObjectCoords | null>(null);
   const positionRef = useRef<Location.LocationObjectCoords | null>(position);
-  useEffect(() => {
-    AsyncStorage.getItem('bin_map_appearance').then((value) => {
-      if (value === 'auto' || value === 'day' || value === 'night') setMapAppearance(value);
-    }).catch(() => undefined).finally(() => setMapAppearanceLoaded(true));
-  }, []);
-  useEffect(() => {
-    if (!mapAppearanceLoaded) return;
-    AsyncStorage.setItem('bin_map_appearance', mapAppearance).catch(() => undefined);
-  }, [mapAppearance, mapAppearanceLoaded]);
   positionRef.current = position;
   const [mapRef, setMapRef] = useState<MapView | null>(null);
   const [compassHeading, setCompassHeading] = useState(0);
@@ -1295,17 +1281,14 @@ export default function HomeScreen() {
           onRegionChangeComplete={() => syncCompassWithMap(true)}
         >
           <UrlTile
-            urlTemplate={
-              effectiveMapAppearance === 'night'
-                ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
-                : effectiveMapAppearance === 'day'
-                  ? 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'
-                  : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-            }
+            urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             maximumZ={19}
             tileSize={256}
             shouldReplaceMapContent={Platform.OS === 'ios'}
           />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 8, bottom: 8, backgroundColor: 'rgba(255,255,255,0.88)', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 }}>
+            <Text style={{ color: '#3F5145', fontSize: 9 }}>© OpenStreetMap contributors</Text>
+          </View>
           {mapPoints.map((point) => (
             <Marker
               key={point.subcategoryId === 'dae' ? `${point.id}-aed-sign-v2` : point.id}
@@ -1387,8 +1370,6 @@ export default function HomeScreen() {
         visible={settingsModalOpen}
         onClose={() => setSettingsModalOpen(false)}
         onAccountPress={() => setAccountModalOpen(true)}
-        mapAppearance={mapAppearance}
-        onMapAppearanceChange={setMapAppearance}
       />
 
       <AuthModal
