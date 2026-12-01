@@ -46,6 +46,9 @@ const CATEGORIES = [
   { label: 'Fontanelle', ids: ['fontanelle', 'chioschi-acqua'], words: ['fontanella', 'fontanelle', 'acqua', 'bere', 'chiosco'] },
   { label: 'Bagni pubblici', ids: ['bagni-pubblici'], words: ['bagno', 'bagni', 'wc', 'toilette', 'servizi igienici'] },
   { label: 'Cestini', ids: ['cestini'], words: ['cestino', 'cestini', 'rifiuti', 'spazzatura'] },
+  { label: 'Parcheggi gratuiti', ids: ['parcheggi-gratuiti'], words: ['parcheggio gratuito', 'parcheggi gratuiti', 'parcheggio gratis', 'parcheggi gratis', 'gratis', 'gratuito', 'gratuiti', 'senza pagamento'] },
+  { label: 'Parcheggi a pagamento', ids: ['parcheggi-pagamento'], words: ['parcheggio a pagamento', 'parcheggi a pagamento', 'a pagamento', 'pagamento', 'strisce blu', 'parcheggio blu'] },
+  { label: 'Parcheggi riservati', ids: ['parcheggi-riservati'], words: ['parcheggio riservato', 'parcheggi riservati', 'posto disabili', 'parcheggio disabili'] },
   { label: 'Parcheggi', ids: ['parcheggi-gratuiti', 'parcheggi-pagamento', 'parcheggi-riservati'], words: ['parcheggio', 'parcheggi', 'parcheggiare', 'auto'] },
   { label: 'Aree cani', ids: ['aree-cani'], words: ['cane', 'cani', 'area cani', 'sgambamento'] },
   { label: 'Fontanelle per animali', ids: ['fontanelle-animali'], words: ['acqua cane', 'fontanella cane', 'fontanelle animali'] },
@@ -116,7 +119,11 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
       return;
     }
 
-    const matchedCategory = CATEGORIES.find((category) =>
+    const matchedCategory = [...CATEGORIES].sort((a, b) => {
+      const aSpecific = a.label === 'Parcheggi' ? 0 : 1;
+      const bSpecific = b.label === 'Parcheggi' ? 0 : 1;
+      return bSpecific - aSpecific;
+    }).find((category) =>
       category.words.some((word) => normalized.includes(normalize(word))) ||
       category.ids.some((id) => normalized.includes(normalize(id.replace(/-/g, ' '))))
     );
