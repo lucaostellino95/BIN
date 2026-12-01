@@ -33,16 +33,24 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
   }
 
   return (
-    <>
-      <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeSettings}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <TouchableOpacity onPress={closeSettings} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Chiudi impostazioni">
-              <Text style={styles.closeIcon}>×</Text>
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>Impostazioni</Text>
-            <View style={styles.headerSpacer} />
-          </View>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={infoPage ? () => setInfoPage(null) : closeSettings}>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity
+            onPress={infoPage ? () => setInfoPage(null) : closeSettings}
+            style={styles.closeButton}
+            accessibilityRole="button"
+            accessibilityLabel={infoPage ? "Torna alle impostazioni" : "Chiudi impostazioni"}
+          >
+            <Text style={infoPage ? styles.backIcon : styles.closeIcon}>{infoPage ? '‹' : '×'}</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>
+            {infoPage === 'privacy' ? 'Privacy e AI' : infoPage === 'notifications' ? 'Notifiche' : infoPage === 'about' ? 'Informazioni su BIN' : 'Impostazioni'}
+          </Text>
+          <View style={styles.headerSpacer} />
+        </View>
+
+        {infoPage === null ? (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <Text style={styles.intro}>Gestisci il tuo account e consulta le informazioni su BIN.</Text>
             <Text style={styles.sectionTitle}>ACCOUNT</Text>
@@ -66,15 +74,22 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
               </View>
               <Text style={styles.chevron}>›</Text>
             </TouchableOpacity>
+
             <Text style={styles.sectionTitle}>PREFERENZE</Text>
             <TouchableOpacity style={styles.row} onPress={() => setInfoPage('notifications')} activeOpacity={0.75} accessibilityRole="button">
-              <View style={styles.iconBox}><Text style={styles.rowIcon}>♧</Text></View>
+              <View style={styles.iconBox}>
+                <Svg width={23} height={23} viewBox="0 0 24 24">
+                  <Path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" fill="none" stroke="#315641" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                  <Path d="M10 21h4" fill="none" stroke="#315641" strokeWidth={1.8} strokeLinecap="round" />
+                </Svg>
+              </View>
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>Notifiche</Text>
                 <Text style={styles.rowSubtitle}>Gestisci gli avvisi e le notifiche push</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
             </TouchableOpacity>
+
             <Text style={styles.sectionTitle}>INFORMAZIONI</Text>
             <TouchableOpacity style={styles.row} onPress={() => setInfoPage('privacy')} activeOpacity={0.75} accessibilityRole="button">
               <View style={styles.iconBox}><Text style={styles.rowIcon}>◈</Text></View>
@@ -97,18 +112,7 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
               <Text style={styles.footerText}>La mappa intorno a te</Text>
             </View>
           </ScrollView>
-        </View>
-      </Modal>
-
-      <Modal visible={infoPage !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setInfoPage(null)}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <TouchableOpacity onPress={() => setInfoPage(null)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Torna alle impostazioni">
-              <Text style={styles.backIcon}>‹</Text>
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>{infoPage === 'privacy' ? 'Privacy e AI' : infoPage === 'notifications' ? 'Notifiche' : 'Informazioni su BIN'}</Text>
-            <View style={styles.headerSpacer} />
-          </View>
+        ) : (
           <ScrollView contentContainerStyle={styles.infoContent}>
             {infoPage === 'notifications' ? (
               <>
@@ -145,14 +149,14 @@ export default function SettingsModal({ visible, onClose, onAccountPress, onActi
                 <Text style={styles.aboutLogo}>BIN.</Text>
                 <Text style={styles.infoHeading}>La mappa intorno a te</Text>
                 <Text style={styles.infoText}>BIN è una mappa collaborativa pensata per trovare servizi, strutture e punti utili intorno a te.</Text>
-                <Text style={styles.infoText}>La community contribuisce ad aggiungere punti, verificarne la presenza e aggiornarne lo stato, per mantenere le informazioni il più possibile vicine alla realtà.</Text>
+                <Text style={styles.infoText}>La community contribuisce ad aggiungere punti, verificare la presenza e aggiornare lo stato, per mantenere le informazioni il più possibile vicine alla realtà.</Text>
                 <Text style={styles.infoText}>BIN è in fase di sviluppo: alcune funzioni e informazioni potrebbero cambiare durante il completamento dell’applicazione.</Text>
               </>
             )}
           </ScrollView>
-        </View>
-      </Modal>
-    </>
+        )}
+      </View>
+    </Modal>
   );
 }
 
