@@ -1780,12 +1780,19 @@ export default function HomeScreen() {
                 <Text style={styles.pointQuickActionLabel}>Indicazioni</Text>
               </View>
               </TouchableWithoutFeedback>
-              <TouchableWithoutFeedback onPress={() => { setSelectedDuplicatePointId(null); setReportModalOpen(true); }}>
-                <View collapsable={false} style={styles.pointQuickAction}>
+              <TouchableOpacity
+                style={styles.pointQuickAction}
+                onPress={() => {
+                  setSelectedDuplicatePointId(null);
+                  setReportModalOpen(true);
+                }}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Contribuisci al punto"
+              >
                 <Text style={styles.pointQuickActionIcon}>⚑</Text>
                 <Text style={styles.pointQuickActionLabel}>Contribuisci</Text>
-              </View>
-              </TouchableWithoutFeedback>
+              </TouchableOpacity>
             </View>
 
             <View style={styles.pointInfoSection}>
