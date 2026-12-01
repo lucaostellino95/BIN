@@ -1602,8 +1602,7 @@ export default function HomeScreen() {
         accessibilityLabel="Notifiche"
       >
         <Svg width={25} height={25} viewBox="0 0 24 24">
-          <Path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" fill="none" stroke="#315641" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M10 21h4" fill="none" stroke="#315641" strokeWidth={1.8} strokeLinecap="round" />
+          <Path d="M12 22a2.1 2.1 0 0 0 2.1-2.1H9.9A2.1 2.1 0 0 0 12 22Zm6-5.1V11a6 6 0 0 0-5-5.91V4a1 1 0 0 0-2 0v1.09A6 6 0 0 0 6 11v5.9l-2 2V20h16v-1.1l-2-2Z" fill="#315641" />
         </Svg>
         {unreadNotificationCount > 0 ? (
           <View style={styles.notificationBadge}>
