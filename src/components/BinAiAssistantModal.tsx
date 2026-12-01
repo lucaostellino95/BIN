@@ -62,10 +62,6 @@ const CATEGORIES = [
   { label: 'Sport', ids: ['sport'], words: ['sport', 'campo sportivo', 'attività sportiva'] },
 ];
 
-function normalize(value: string) {
-  return value.toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-}
-
 function distanceMeters(a: Coordinates, b: BinAiPoint) {
   if (!a) return Number.POSITIVE_INFINITY;
   const radians = (value: number) => value * Math.PI / 180;
@@ -122,7 +118,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
           message: question,
           history,
           position,
-          points: points.slice(0, 100).map((point) => ({
+          points: (position ? [...points].sort((a, b) => distanceMeters(position, a) - distanceMeters(position, b)) : points).slice(0, 100).map((point) => ({
             id: point.id,
             categoryId: point.categoryId,
             title: point.title,
