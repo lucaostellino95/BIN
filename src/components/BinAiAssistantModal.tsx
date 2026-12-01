@@ -174,7 +174,7 @@ export default function BinAiAssistantModal({ visible, onClose, position, onOpen
 
       matches = matches
         .sort((a, b) => distanceMeters(position, a) - distanceMeters(position, b))
-        .slice(0, 6);
+        .slice(0, 50);
 
       const finalReply = intent === 'search' && matchingIds.length > 0 && matches.length === 0 && position && radiusMeters !== null
         ? `Ho individuato alcuni punti pertinenti, ma nessuno rientra nel raggio di ${radiusMeters >= 1000 ? `${(radiusMeters / 1000).toLocaleString('it-IT')} km` : `${Math.round(radiusMeters)} m`} dalla tua posizione. Vuoi provare ad ampliare la distanza?`
