@@ -83,7 +83,7 @@ function categoryLabel(point: BinAiPoint) {
     ?? point.subcategoryId.replace(/-/g, ' ');
 }
 
-export default function BinAiAssistantModal({ visible, onClose, points, position, onOpenPoint, onAddPoint, onResultsChange }: Props) {
+export default function BinAiAssistantModal({ visible, onClose, position, onOpenPoint, onAddPoint, onResultsChange }: Props) {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
