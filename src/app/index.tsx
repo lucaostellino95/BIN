@@ -1701,7 +1701,7 @@ export default function HomeScreen() {
             Alert.alert('Punto non disponibile', 'Questo punto non è al momento presente nella mappa caricata.');
             return;
           }
-          setSelectedPoint(point);
+          openPointCard(point);
           setPointSheetExpanded(false);
         }}
       />
@@ -1715,7 +1715,7 @@ export default function HomeScreen() {
             return;
           }
           setMyActivityModalOpen(false);
-          setSelectedPoint(point);
+          openPointCard(point);
           setPointSheetExpanded(false);
         }}
       />
