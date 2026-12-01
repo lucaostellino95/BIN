@@ -131,19 +131,19 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
     });
 
     const extendedRange = Boolean(matchedCategory && matchedCategory.ids.some((id) => id === 'aree-cani' || id.startsWith('parcheggi-')));
-    const searchRadius = extendedRange ? 50000 : 5000;
+    const searchRadius = extendedRange ? 50000 : isExplore ? 2000 : 5000;
 
     if (position) {
       matches = matches
         .map((point) => ({ point, distance: distanceMeters(position, point) }))
-        .filter((item) => item.distance <= (isExplore ? 2000 : searchRadius))
+        .filter((item) => item.distance <= searchRadius)
         .sort((a, b) => a.distance - b.distance)
         .map((item) => item.point);
     }
 
     matches = matches.slice(0, 6);
     let response = '';
-    if (isExplore) {
+    if (isExplore && !matchedCategory) {
       response = position
         ? `Nella mappa BIN ho trovato ${nearbyCount} punti entro 2 km dalla tua posizione. Ecco alcuni dei più vicini:`
         : 'Posso esplorare i punti già caricati, ma per ordinarli intorno a te mi serve la posizione del telefono.';
