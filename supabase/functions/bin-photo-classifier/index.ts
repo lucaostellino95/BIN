@@ -61,15 +61,17 @@ Deno.serve(async (req: Request) => {
       .map(([category, subcategories]) => `${category}: ${subcategories.join(", ")}`)
       .join("\n");
 
-    const prompt = `Analizza la fotografia per classificare un punto di interesse pubblico.
+    const prompt = `Analizza la fotografia per classificare un punto di interesse pubblico e preparare una bozza per la sua scheda.
 Scegli esclusivamente una coppia categoria/sottocategoria presente nell'elenco.
-Non dedurre informazioni non visibili. Se l'oggetto non è chiaramente riconoscibile,
-se ci sono più oggetti plausibili o se la foto non mostra un punto classificabile,
-restituisci categoryId e subcategoryId null, confidence 0 e uncertain true.
+Se il punto è riconoscibile, proponi anche:
+- title: un nome breve e neutro, massimo 70 caratteri.
+- description: una descrizione utile e concisa, massimo 300 caratteri, basata esclusivamente su dettagli chiaramente visibili.
+Non inventare indirizzi, nomi propri, posizione, proprietà, accessibilità, orari o stato di funzionamento. Non affermare che un servizio funzioni se la foto non lo dimostra.
+Se l'oggetto non è chiaramente riconoscibile, se ci sono più oggetti plausibili o se la foto non mostra un punto classificabile, restituisci categoryId e subcategoryId null, title e description stringhe vuote, confidence 0 e uncertain true.
 Categorie e sottocategorie consentite:
 ${categoryList}
 
-Rispondi esclusivamente con JSON: {"categoryId": string|null, "subcategoryId": string|null, "confidence": number, "uncertain": boolean, "reason": string}.
+Rispondi esclusivamente con JSON: {"categoryId": string|null, "subcategoryId": string|null, "title": string, "description": string, "confidence": number, "uncertain": boolean, "reason": string}.
 confidence deve essere compresa tra 0 e 1. reason deve essere breve e descrivere solo ciò che è visibile.`;
 
     const geminiResponse = await fetch(GEMINI_URL, {
@@ -88,7 +90,7 @@ confidence deve essere compresa tra 0 e 1. reason deve essere breve e descrivere
         }],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 256,
+          maxOutputTokens: 400,
           responseMimeType: "application/json",
         },
       }),
@@ -117,6 +119,8 @@ confidence deve essere compresa tra 0 e 1. reason deve essere breve e descrivere
       confidence?: unknown;
       uncertain?: unknown;
       reason?: unknown;
+      title?: unknown;
+      description?: unknown;
     };
     try {
       parsed = JSON.parse(text);
@@ -145,6 +149,8 @@ confidence deve essere compresa tra 0 e 1. reason deve essere breve e descrivere
     return json({
       categoryId,
       subcategoryId,
+      title: typeof parsed.title === "string" ? parsed.title.trim().slice(0, 70) : "",
+      description: typeof parsed.description === "string" ? parsed.description.trim().slice(0, 300) : "",
       confidence,
       uncertain: false,
       reason: typeof parsed.reason === "string" ? parsed.reason.slice(0, 180) : "",
