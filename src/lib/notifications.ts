@@ -33,7 +33,7 @@ export async function savePushPromptChoice(userId: string, enabled: boolean) {
 
 export async function enablePushNotifications(userId: string): Promise<void> {
   if (!supabase) throw new Error('Servizio BIN non disponibile.');
-  if (Platform.OS === 'web') throw new Error('Le notifiche push sono disponibili nell’app BIN per iOS e Android.');
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') throw new Error('Le notifiche push sono disponibili nell’app BIN per iOS e Android.');
   if (!Device.isDevice) throw new Error('Per attivare le notifiche push serve un dispositivo fisico.');
 
   const current = await Notifications.getPermissionsAsync();
@@ -66,7 +66,7 @@ export async function enablePushNotifications(userId: string): Promise<void> {
   const { error: deviceError } = await supabase.from('notification_devices').upsert({
     user_id: userId,
     expo_push_token: token.data,
-    platform: Platform.OS,
+    platform: Platform.OS === 'ios' ? 'ios' : 'android',
     enabled: true,
     last_seen_at: now,
   }, { onConflict: 'expo_push_token' });
