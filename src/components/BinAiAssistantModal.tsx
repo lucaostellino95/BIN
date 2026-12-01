@@ -90,7 +90,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
   const [messages, setMessages] = useState<Message[]>([{
     id: 'welcome',
     role: 'assistant',
-    text: 'Ciao! Sono BIN AI 🤖\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
+    text: 'Ciao! Sono BIN AI\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
   }]);
 
   async function sendMessage(rawText: string) {
@@ -213,7 +213,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, position
                   setMessages([{
                     id: 'welcome',
                     role: 'assistant',
-                    text: 'Ciao! Sono BIN AI 🤖\\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
+                    text: 'Ciao! Sono BIN AI\\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
                   }]);
                 }}
                 accessibilityLabel="Nuova ricerca"
