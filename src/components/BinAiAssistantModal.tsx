@@ -316,23 +316,26 @@ export default function BinAiAssistantModal({ visible, onClose, points, contextP
                   <Text style={{ color: '#315641', fontSize: 10, fontWeight: '800' }}>‹ Contribuisci</Text>
                 </TouchableOpacity>
               ) : null}
-              <TouchableOpacity
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setInput('');
-                  onResultsChange(null);
-                  setMessages([{
-                    id: 'welcome',
-                    role: 'assistant',
-                    text: 'Ciao! Sono BIN AI\\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
-                  }]);
-                }}
-                accessibilityLabel="Nuova ricerca"
-                activeOpacity={0.75}
-                style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 12, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center', marginRight: 7 }}
-              >
-                <Text style={{ color: '#315641', fontSize: 10, fontWeight: '800' }}>＋ Nuova ricerca</Text>
-              </TouchableOpacity>
+              {!contextPoint ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setInput('');
+                    onResultsChange(null);
+                    setMessages([{
+                      id: 'welcome',
+                      role: 'assistant',
+                      text: 'Ciao! Sono BIN AI\\nPosso aiutarti a trovare i servizi presenti sulla mappa oppure accompagnarti nell’inserimento di un nuovo punto. Da dove iniziamo?',
+                    }]);
+                  }}
+                  accessibilityLabel="Nuova ricerca"
+                  activeOpacity={0.75}
+                  style={{ minHeight: 36, paddingHorizontal: 10, borderRadius: 12, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center', marginRight: 7 }}
+                >
+                  <Text style={{ color: '#315641', fontSize: 10, fontWeight: '800' }}>＋ Nuova ricerca</Text>
+                </TouchableOpacity>
+  
+              ) : null}
               <TouchableOpacity onPress={() => { Keyboard.dismiss(); onClose(); }} accessibilityLabel="Chiudi BIN AI" style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: '#EFF4EF', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: '#315641', fontSize: 25, lineHeight: 28 }}>×</Text>
               </TouchableOpacity>
@@ -370,7 +373,7 @@ export default function BinAiAssistantModal({ visible, onClose, points, contextP
               </View>
             ))}
             {busy ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 }}><ActivityIndicator size="small" color="#315641" /><Text style={{ color: '#789080', fontSize: 11 }}>BIN ti sta accompagnando…</Text></View> : null}
-            {messages.length === 1 ? (
+            {!contextPoint && messages.length === 1 ? (
               <View style={{ marginTop: 5 }}>
                 <Text style={{ color: '#789080', fontSize: 11, fontWeight: '800', marginBottom: 9 }}>PROVA A CHIEDERMI</Text>
                 {['Trova una fontanella', 'Dove sono i bagni pubblici?', 'Cosa c’è qui intorno?', 'Aiutami a segnalare un punto'].map((suggestion) => (
