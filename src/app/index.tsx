@@ -1624,6 +1624,7 @@ export default function HomeScreen() {
         onAccountPress={() => setAccountModalOpen(true)}
         onActivityPress={() => setMyActivityModalOpen(true)}
         pushEnabled={pushEnabled}
+        pushReady={isPushRuntimeReady()}
         pushBusy={pushBusy}
         onPushToggle={handlePushToggle}
       />
