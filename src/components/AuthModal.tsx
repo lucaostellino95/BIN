@@ -33,7 +33,8 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
   const [recoveryVisible, setRecoveryVisible] = useState(false);
 
   useEffect(() => {
-    if (!supabase) return;
+    const client = supabase;
+    if (!client) return;
 
     let mounted = true;
     const handledUrls = new Set<string>();
@@ -73,7 +74,7 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
 
         const code = parsedUrl.searchParams.get('code');
         if (code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          const { error } = await client.auth.exchangeCodeForSession(code);
           if (error) throw error;
         } else {
           const accessToken =
@@ -85,7 +86,7 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
             throw new Error('Il link di recupero non è valido o è scaduto. Richiedine uno nuovo.');
           }
 
-          const { error } = await supabase.auth.setSession({
+          const { error } = await client.auth.setSession({
             access_token: accessToken,
             refresh_token: refreshToken,
           });
@@ -102,7 +103,7 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
       }
     }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       setUserEmail(session?.user.email ?? null);
 
@@ -118,7 +119,7 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
       void handleRecoveryUrl(url);
     });
 
-    void supabase.auth.getSession().then(({ data }) => {
+    void client.auth.getSession().then(({ data }) => {
       if (mounted) setUserEmail(data.session?.user.email ?? null);
     });
 
