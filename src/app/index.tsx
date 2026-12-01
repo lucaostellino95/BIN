@@ -2391,8 +2391,9 @@ export default function HomeScreen() {
           ) : addPointStep === 'cameraInfo' ? (
             <View style={{ flex: 1, justifyContent: 'center', paddingTop: Platform.OS === 'ios' ? 58 : 28, paddingHorizontal: 22, paddingBottom: 28 }}>
               <Text style={{ color: '#204B3A', fontSize: 21, fontWeight: '800', marginBottom: 22 }}>Prima di scattare</Text>
-              <View style={{ width: 66, height: 66, borderRadius: 20, backgroundColor: '#EAF2EB', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 20 }}>
-                <Text style={{ fontSize: 34 }}>▣</Text>
+              <View style={{ alignItems: 'center', marginBottom: 20 }}>
+                <BinAiMascot width={112} height={134} />
+                <Text style={{ color: '#64806B', fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginTop: -2 }}>BIN AI</Text>
               </View>
               <Text style={{ color: '#204B3A', fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 10 }}>Una foto per aiutare BIN</Text>
               <Text style={{ color: '#647568', fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 18 }}>
