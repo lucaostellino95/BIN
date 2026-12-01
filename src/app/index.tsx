@@ -429,6 +429,7 @@ export default function HomeScreen() {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method' | 'manual' | 'cameraInfo' | 'cameraResult'>('closed');
   const [customPoints, setCustomPoints] = useState<Array<DemoPoint & { latitude: number; longitude: number }>>([]);
+  const [savingPoint, setSavingPoint] = useState(false);
   const [newPointCategory, setNewPointCategory] = useState<string | null>(null);
   const [newPointSubcategory, setNewPointSubcategory] = useState<string | null>(null);
   const [newPointName, setNewPointName] = useState('');
@@ -542,6 +543,74 @@ export default function HomeScreen() {
 
     return () => {
       subscription?.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    let isMounted = true;
+
+    async function loadSavedPoints() {
+      const [pointsResult, subcategoriesResult] = await Promise.all([
+        supabase
+          .from('points')
+          .select('id,category_id,subcategory_id,title,description,location,location_accuracy_m,presence_status,operational_status,record_status,created_by,created_at')
+          .neq('record_status', 'archived')
+          .geojson(),
+        supabase.from('subcategories').select('id,slug'),
+      ]);
+
+      if (pointsResult.error) throw pointsResult.error;
+      if (subcategoriesResult.error) throw subcategoriesResult.error;
+
+      const subcategorySlugs = new Map(
+        (subcategoriesResult.data ?? []).map((item) => [item.id, item.slug])
+      );
+
+      const featureCollection = pointsResult.data as unknown as {
+        features?: Array<{
+          geometry?: { coordinates?: number[] } | null;
+          properties?: Record<string, unknown> | null;
+        }>;
+      } | null;
+
+      const loadedPoints = (featureCollection?.features ?? []).flatMap((feature) => {
+        const properties = feature.properties;
+        const coordinates = feature.geometry?.coordinates;
+        if (!properties || !coordinates || coordinates.length < 2) return [];
+
+        const categoryId = String(properties.category_id ?? '');
+        const subcategoryUuid = String(properties.subcategory_id ?? '');
+        const subcategoryId = subcategorySlugs.get(subcategoryUuid);
+        const category = CATEGORIES.find((item) => item.id === categoryId);
+        const subcategory = category?.subcategories.find((item) => item.id === subcategoryId);
+
+        if (!category || !subcategory) return [];
+
+        return [{
+          id: String(properties.id),
+          categoryId: category.id,
+          title: String(properties.title ?? subcategory.label),
+          subcategoryId: subcategory.id,
+          icon: category.icon,
+          description: String(properties.description ?? ''),
+          latitudeOffset: 0,
+          longitudeOffset: 0,
+          latitude: Number(coordinates[1]),
+          longitude: Number(coordinates[0]),
+        }];
+      });
+
+      if (isMounted) setCustomPoints(loadedPoints);
+    }
+
+    void loadSavedPoints().catch((error) => {
+      console.warn('BIN: impossibile caricare i punti salvati', error);
+    });
+
+    return () => {
+      isMounted = false;
     };
   }, []);
 
@@ -936,33 +1005,97 @@ export default function HomeScreen() {
     setAddPointStep('manual');
   }
 
-  function publishManualPoint() {
+  async function publishManualPoint() {
     if (!newPointPosition || !newPointCategory || !newPointSubcategory) {
       Alert.alert('Informazioni mancanti', 'Seleziona una categoria e una sottocategoria prima di continuare.');
       return;
     }
+    if (!supabase) {
+      Alert.alert('Servizio non disponibile', 'Non è possibile collegarsi al database BIN. Riprova tra poco.');
+      return;
+    }
+    if (savingPoint) return;
+
     const category = CATEGORIES.find((item) => item.id === newPointCategory);
     const subcategory = category?.subcategories.find((item) => item.id === newPointSubcategory);
     if (!category || !subcategory) return;
 
-    const createdPoint = {
-      id: `local-${Date.now()}`,
-      categoryId: category.id,
-      title: newPointName.trim() || subcategory.label,
-      subcategoryId: subcategory.id,
-      icon: category.icon,
-      description: newPointDescription.trim() || `${subcategory.label}. Informazioni non ancora verificate.`,
-      latitudeOffset: 0,
-      longitudeOffset: 0,
-      latitude: newPointPosition.latitude,
-      longitude: newPointPosition.longitude,
-    };
-    setCustomPoints((current) => [...current, createdPoint]);
-    setAppliedSubcategories(null);
-    setAppliedDistance('Tutti');
-    setSelectedPoint(createdPoint);
-    setAddPointStep('closed');
-    Alert.alert('Punto aggiunto', 'Il punto è stato aggiunto alla mappa di questo dispositivo con stato “Da verificare”. In questa fase di sviluppo non è ancora condiviso con gli altri utenti.');
+    setSavingPoint(true);
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+
+      if (!userData.user) {
+        Alert.alert(
+          'Accedi per pubblicare',
+          'Per salvare un nuovo punto nella mappa condivisa devi accedere al tuo account BIN.',
+          [
+            { text: 'Annulla', style: 'cancel' },
+            { text: 'Accedi', onPress: () => setAccountModalOpen(true) },
+          ]
+        );
+        return;
+      }
+
+      const { data: subcategoryRecord, error: subcategoryError } = await supabase
+        .from('subcategories')
+        .select('id')
+        .eq('category_id', category.id)
+        .eq('slug', subcategory.id)
+        .single();
+
+      if (subcategoryError) throw subcategoryError;
+
+      const title = newPointName.trim() || subcategory.label;
+      const description = newPointDescription.trim() || `${subcategory.label}. Informazioni non ancora verificate.`;
+
+      const { data: savedPoint, error: insertError } = await supabase
+        .from('points')
+        .insert({
+          category_id: category.id,
+          subcategory_id: subcategoryRecord.id,
+          title,
+          description,
+          location: `POINT(${newPointPosition.longitude} ${newPointPosition.latitude})`,
+          location_accuracy_m: newPointPosition.accuracy,
+          presence_status: 'pending_confirmation',
+          operational_status: 'unknown',
+          record_status: 'active',
+          presence_confirmations_count: 0,
+          created_by: userData.user.id,
+        })
+        .select('id')
+        .single();
+
+      if (insertError) throw insertError;
+
+      const createdPoint = {
+        id: savedPoint.id,
+        categoryId: category.id,
+        title,
+        subcategoryId: subcategory.id,
+        icon: category.icon,
+        description,
+        latitudeOffset: 0,
+        longitudeOffset: 0,
+        latitude: newPointPosition.latitude,
+        longitude: newPointPosition.longitude,
+      };
+
+      setCustomPoints((current) => [...current, createdPoint]);
+      setAppliedSubcategories(null);
+      setAppliedDistance('Tutti');
+      setSelectedPoint(createdPoint);
+      setAddPointStep('closed');
+      Alert.alert('Punto salvato!', 'Il punto è stato registrato nel database BIN e rimane sulla mappa anche dopo aver chiuso l’app. Il suo stato iniziale è “Da verificare”.');
+    } catch (error) {
+      Alert.alert(
+        'Salvataggio non riuscito',
+        error instanceof Error ? error.message : 'Non è stato possibile salvare il punto. Riprova.'
+      );
+    } finally {
+      setSavingPoint(false);
+    }
   }
 
   function confirmNewPointLocation() {
@@ -2020,8 +2153,8 @@ export default function HomeScreen() {
                   <TouchableOpacity onPress={() => setAddPointStep('method')} style={{ flex: 1, height: 46, borderRadius: 13, backgroundColor: '#F1F5F1', alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ color: '#315641', fontSize: 12, fontWeight: '700' }}>Indietro</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={publishManualPoint} style={{ flex: 1.5, height: 46, borderRadius: 13, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Conferma e aggiungi</Text>
+                  <TouchableOpacity onPress={() => { void publishManualPoint(); }} disabled={savingPoint} style={{ flex: 1.5, height: 46, borderRadius: 13, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center', opacity: savingPoint ? 0.65 : 1 }}>
+                    {savingPoint ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Conferma e aggiungi</Text>}
                   </TouchableOpacity>
                 </View>
               </ScrollView>
