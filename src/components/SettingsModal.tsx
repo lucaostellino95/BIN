@@ -6,12 +6,13 @@ type SettingsModalProps = {
   visible: boolean;
   onClose: () => void;
   onAccountPress: () => void;
+  onActivityPress: () => void;
 };
 type InfoPage = 'privacy' | 'about' | null;
 
 const FONT_FAMILY = Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' });
 
-export default function SettingsModal({ visible, onClose, onAccountPress }: SettingsModalProps) {
+export default function SettingsModal({ visible, onClose, onAccountPress, onActivityPress }: SettingsModalProps) {
   const [infoPage, setInfoPage] = useState<InfoPage>(null);
 
   function closeSettings() {
@@ -21,6 +22,10 @@ export default function SettingsModal({ visible, onClose, onAccountPress }: Sett
   function openAccount() {
     closeSettings();
     onAccountPress();
+  }
+  function openActivity() {
+    closeSettings();
+    onActivityPress();
   }
 
   return (
@@ -46,6 +51,14 @@ export default function SettingsModal({ visible, onClose, onAccountPress }: Sett
               <View style={styles.rowCopy}>
                 <Text style={styles.rowTitle}>Account BIN</Text>
                 <Text style={styles.rowSubtitle}>Accesso, registrazione e gestione account</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.row} onPress={openActivity} activeOpacity={0.75} accessibilityRole="button">
+              <View style={styles.iconBox}><Text style={styles.rowIcon}>↻</Text></View>
+              <View style={styles.rowCopy}>
+                <Text style={styles.rowTitle}>La mia attività</Text>
+                <Text style={styles.rowSubtitle}>Punti inseriti, segnalazioni e verifiche</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
             </TouchableOpacity>
