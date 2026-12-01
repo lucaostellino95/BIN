@@ -61,13 +61,13 @@ Deno.serve(async (req: Request) => {
       .map(([category, subcategories]) => `${category}: ${subcategories.join(", ")}`)
       .join("\n");
 
-    const prompt = `Analizza la fotografia per classificare un punto di interesse pubblico e preparare una bozza per la sua scheda.
-Scegli esclusivamente una coppia categoria/sottocategoria presente nell'elenco.
-Se il punto è riconoscibile, proponi anche:
+    const prompt = `Analizza la fotografia per riconoscere l'oggetto o il servizio visibile e preparare una bozza per una possibile scheda BIN.
+Scegli esclusivamente una coppia categoria/sottocategoria presente nell'elenco. Classifica ciò che è visibile, senza presumere che si trovi in un luogo pubblico: sarà la persona a decidere se è un punto adatto a BIN.
+Se l'oggetto è almeno plausibilmente riconoscibile, proponi anche:
 - title: un nome breve e neutro, massimo 70 caratteri.
 - description: una descrizione utile e concisa, massimo 300 caratteri, basata esclusivamente su dettagli chiaramente visibili.
 Non inventare indirizzi, nomi propri, posizione, proprietà, accessibilità, orari o stato di funzionamento. Non affermare che un servizio funzioni se la foto non lo dimostra.
-Se l'oggetto non è chiaramente riconoscibile, se ci sono più oggetti plausibili o se la foto non mostra un punto classificabile, restituisci categoryId e subcategoryId null, title e description stringhe vuote, confidence 0 e uncertain true.
+Se l'oggetto non è riconoscibile neppure in modo plausibile, se ci sono più oggetti incompatibili o se la foto non mostra nulla classificabile, restituisci categoryId e subcategoryId null, title e description stringhe vuote, confidence 0 e uncertain true. Se riconosci una categoria ma hai qualche dubbio, indica comunque la coppia più probabile e abbassa confidence: non scartare un candidato solo perché non sei completamente certo. In caso di dubbio, spiega brevemente cosa andrà verificato.
 Categorie e sottocategorie consentite:
 ${categoryList}
 
@@ -136,23 +136,27 @@ confidence deve essere compresa tra 0 e 1. reason deve essere breve e descrivere
     const validPair = categoryId !== null && subcategoryId !== null &&
       allowed.has(`${categoryId}:${subcategoryId}`);
 
-    if (!validPair || confidence < 0.65 || parsed.uncertain === true) {
+    if (!validPair || confidence < 0.45) {
       return json({
         categoryId: null,
         subcategoryId: null,
+        title: "",
+        description: "",
         confidence,
         uncertain: true,
         reason: typeof parsed.reason === "string" ? parsed.reason.slice(0, 180) : "Immagine non sufficientemente chiara.",
       });
     }
 
+    // Da 0.45 a 0.64 mostriamo comunque la proposta, ma chiediamo verifica umana.
+    const needsReview = confidence < 0.65 || parsed.uncertain === true;
     return json({
       categoryId,
       subcategoryId,
       title: typeof parsed.title === "string" ? parsed.title.trim().slice(0, 70) : "",
       description: typeof parsed.description === "string" ? parsed.description.trim().slice(0, 300) : "",
       confidence,
-      uncertain: false,
+      uncertain: needsReview,
       reason: typeof parsed.reason === "string" ? parsed.reason.slice(0, 180) : "",
     });
   } catch (error) {
