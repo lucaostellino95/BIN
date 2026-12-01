@@ -1271,7 +1271,7 @@ export default function HomeScreen() {
       setCustomPoints((current) => [...current, createdPoint]);
       setAppliedSubcategories(null);
       setAppliedDistance('Tutti');
-      setSelectedPoint(createdPoint);
+      openPointCard(createdPoint);
       setAddPointStep('closed');
       Alert.alert('Punto salvato!', 'Il punto è stato registrato nel database BIN e rimane sulla mappa anche dopo aver chiuso l’app. Il suo stato iniziale è “Da verificare”.');
     } catch (error) {
