@@ -1249,7 +1249,6 @@ export default function HomeScreen() {
           ? 'Grazie! La segnalazione è stata salvata e sarà sottoposta a verifica. Nessuno dei due punti viene eliminato automaticamente.'
           : 'Grazie! La segnalazione è stata salvata nel tuo account e aggiunta alla coda di verifica. Il punto non viene modificato automaticamente.',
       );
-      setReportModalOpen(false);
     } catch (error) {
       Alert.alert('Invio non riuscito', error instanceof Error ? error.message : 'Non è stato possibile salvare la segnalazione. Riprova.');
     }
@@ -1914,12 +1913,9 @@ export default function HomeScreen() {
         visible={reportModalOpen}
         transparent
         animationType="fade"
-        onRequestClose={() => setReportModalOpen(false)}
-        onDismiss={() => {
-          if (reportSuccessMessage) {
-            Alert.alert('Segnalazione registrata', reportSuccessMessage);
-            setReportSuccessMessage(null);
-          }
+        onRequestClose={() => {
+          setReportSuccessMessage(null);
+          setReportModalOpen(false);
         }}
       >
         <KeyboardAvoidingView
@@ -1929,83 +1925,103 @@ export default function HomeScreen() {
         >
           <View style={styles.reportModalBackdrop}>
             <View style={styles.reportModalCard}>
-              <Text style={styles.reportModalTitle}>Contribuisci</Text>
-              <Text style={styles.reportModalSubtitle}>{selectedPoint?.title}</Text>
-              <ScrollView
-                style={styles.reportModalScroll}
-                contentContainerStyle={styles.reportModalScrollContent}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator
-              >
-                <Text style={styles.reportFieldLabel}>Che cosa hai notato?</Text>
-                {['Non funziona', 'È danneggiato', 'È assente', 'Informazioni errate', 'È un duplicato?', 'Altro'].map((type) => (
-                  <TouchableOpacity
-                    key={type}
-                    style={[styles.reportTypeOption, selectedReportType === type && styles.reportTypeOptionSelected]}
-                    onPress={() => setSelectedReportType(type)}
-                    activeOpacity={0.75}
-                  >
-                    <View style={[styles.reportRadio, selectedReportType === type && styles.reportRadioSelected]}>
-                      {selectedReportType === type ? <View style={styles.reportRadioDot} /> : null}
-                    </View>
-                    <Text style={[styles.reportTypeText, selectedReportType === type && styles.reportTypeTextSelected]}>{type}</Text>
-                  </TouchableOpacity>
-                ))}
-                {selectedReportType === 'È un duplicato?' && (
-                  <View>
-                    <Text style={styles.reportFieldLabel}>Quale altro BIN è un duplicato?</Text>
+{reportSuccessMessage ? (
+                <>
+                  <Text style={styles.reportModalTitle}>Segnalazione registrata</Text>
+                  <Text style={[styles.reportModalSubtitle, { lineHeight: 20 }]}>{reportSuccessMessage}</Text>
+                  <View style={styles.reportModalActions}>
                     <TouchableOpacity
-                      style={[styles.reportTypeOption, { justifyContent: 'center', marginBottom: 10 }]}
-                      onPress={() => { setReportModalOpen(false); setSelectingDuplicateOnMap(true); }}
+                      style={[styles.reportSubmitButton, { flex: 1 }]}
+                      onPress={() => {
+                        setReportSuccessMessage(null);
+                        setReportModalOpen(false);
+                      }}
+                    >
+                      <Text style={styles.reportSubmitText}>OK</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              ) : (
+                <>
+                <Text style={styles.reportModalTitle}>Contribuisci</Text>
+                <Text style={styles.reportModalSubtitle}>{selectedPoint?.title}</Text>
+                <ScrollView
+                  style={styles.reportModalScroll}
+                  contentContainerStyle={styles.reportModalScrollContent}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator
+                >
+                  <Text style={styles.reportFieldLabel}>Che cosa hai notato?</Text>
+                  {['Non funziona', 'È danneggiato', 'È assente', 'Informazioni errate', 'È un duplicato?', 'Altro'].map((type) => (
+                    <TouchableOpacity
+                      key={type}
+                      style={[styles.reportTypeOption, selectedReportType === type && styles.reportTypeOptionSelected]}
+                      onPress={() => setSelectedReportType(type)}
                       activeOpacity={0.75}
                     >
-                      <Text style={[styles.reportTypeText, { color: '#204B3A', fontWeight: '700' }]}>⌖  Scegli direttamente sulla mappa</Text>
+                      <View style={[styles.reportRadio, selectedReportType === type && styles.reportRadioSelected]}>
+                        {selectedReportType === type ? <View style={styles.reportRadioDot} /> : null}
+                      </View>
+                      <Text style={[styles.reportTypeText, selectedReportType === type && styles.reportTypeTextSelected]}>{type}</Text>
                     </TouchableOpacity>
-                    {customPoints.filter((point) => point.id !== selectedPoint?.id).map((point) => {
-                      const isSelected = selectedDuplicatePointId === point.id;
-                      const distance = selectedPoint
-                        ? Math.round(distanceBetweenMeters(selectedPoint.latitude, selectedPoint.longitude, point.latitude, point.longitude))
-                        : null;
-                      return (
-                        <TouchableOpacity
-                          key={point.id}
-                          style={[styles.reportTypeOption, isSelected && styles.reportTypeOptionSelected]}
-                          onPress={() => setSelectedDuplicatePointId(point.id)}
-                          activeOpacity={0.75}
-                        >
-                          <View style={[styles.reportRadio, isSelected && styles.reportRadioSelected]}>
-                            {isSelected ? <View style={styles.reportRadioDot} /> : null}
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.reportTypeText, isSelected && styles.reportTypeTextSelected]}>{point.title}</Text>
-                            <Text style={styles.reportPrivacyNote}>{point.subcategoryId} · {distance !== null ? `${distance} m` : ''}</Text>
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                )}
-                <Text style={styles.reportFieldLabel}>Aggiungi dettagli (facoltativo)</Text>
-                <TextInput
-                  value={reportDetails}
-                  onChangeText={setReportDetails}
-                  placeholder="Descrivi brevemente quello che hai trovato…"
-                  placeholderTextColor="#9AA69D"
-                  multiline
-                  maxLength={300}
-                  textAlignVertical="top"
-                  style={styles.reportDetailsInput}
-                />
-                <Text style={styles.reportPrivacyNote}>La segnalazione si aggiunge alla cronologia: il punto non viene eliminato automaticamente.</Text>
-              </ScrollView>
-              <View style={styles.reportModalActions}>
-                <TouchableOpacity style={styles.reportCancelButton} onPress={() => setReportModalOpen(false)}>
-                  <Text style={styles.reportCancelText}>Annulla</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.reportSubmitButton} onPress={submitPointReport}>
-                  <Text style={styles.reportSubmitText}>Invia segnalazione</Text>
-                </TouchableOpacity>
-              </View>
+                  ))}
+                  {selectedReportType === 'È un duplicato?' && (
+                    <View>
+                      <Text style={styles.reportFieldLabel}>Quale altro BIN è un duplicato?</Text>
+                      <TouchableOpacity
+                        style={[styles.reportTypeOption, { justifyContent: 'center', marginBottom: 10 }]}
+                        onPress={() => { setReportModalOpen(false); setSelectingDuplicateOnMap(true); }}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={[styles.reportTypeText, { color: '#204B3A', fontWeight: '700' }]}>⌖  Scegli direttamente sulla mappa</Text>
+                      </TouchableOpacity>
+                      {customPoints.filter((point) => point.id !== selectedPoint?.id).map((point) => {
+                        const isSelected = selectedDuplicatePointId === point.id;
+                        const distance = selectedPoint
+                          ? Math.round(distanceBetweenMeters(selectedPoint.latitude, selectedPoint.longitude, point.latitude, point.longitude))
+                          : null;
+                        return (
+                          <TouchableOpacity
+                            key={point.id}
+                            style={[styles.reportTypeOption, isSelected && styles.reportTypeOptionSelected]}
+                            onPress={() => setSelectedDuplicatePointId(point.id)}
+                            activeOpacity={0.75}
+                          >
+                            <View style={[styles.reportRadio, isSelected && styles.reportRadioSelected]}>
+                              {isSelected ? <View style={styles.reportRadioDot} /> : null}
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.reportTypeText, isSelected && styles.reportTypeTextSelected]}>{point.title}</Text>
+                              <Text style={styles.reportPrivacyNote}>{point.subcategoryId} · {distance !== null ? `${distance} m` : ''}</Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                  <Text style={styles.reportFieldLabel}>Aggiungi dettagli (facoltativo)</Text>
+                  <TextInput
+                    value={reportDetails}
+                    onChangeText={setReportDetails}
+                    placeholder="Descrivi brevemente quello che hai trovato…"
+                    placeholderTextColor="#9AA69D"
+                    multiline
+                    maxLength={300}
+                    textAlignVertical="top"
+                    style={styles.reportDetailsInput}
+                  />
+                  <Text style={styles.reportPrivacyNote}>La segnalazione si aggiunge alla cronologia: il punto non viene eliminato automaticamente.</Text>
+                </ScrollView>
+                <View style={styles.reportModalActions}>
+                  <TouchableOpacity style={styles.reportCancelButton} onPress={() => setReportModalOpen(false)}>
+                    <Text style={styles.reportCancelText}>Annulla</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.reportSubmitButton} onPress={submitPointReport}>
+                    <Text style={styles.reportSubmitText}>Invia segnalazione</Text>
+                  </TouchableOpacity>
+                </View>
+                </>
+              )}
             </View>
           </View>
         </KeyboardAvoidingView>
