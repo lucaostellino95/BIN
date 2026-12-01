@@ -1136,7 +1136,6 @@ export default function HomeScreen() {
       }
 
       if (
-        data?.uncertain !== true &&
         typeof data?.categoryId === 'string' &&
         typeof data?.subcategoryId === 'string'
       ) {
@@ -1155,8 +1154,10 @@ export default function HomeScreen() {
         setNewPointPhotoUri(null);
         setAddPointStep('manual');
         Alert.alert(
-          'Bozza AI pronta',
-          `BIN suggerisce: ${category.label} → ${subcategory.label}. Ha preparato anche una proposta di nome e descrizione: controlla i campi e modifica tutto ciò che vuoi prima di aggiungere il punto.`
+          data?.uncertain === true ? 'Suggerimento AI da verificare' : 'Bozza AI pronta',
+          data?.uncertain === true
+            ? `BIN pensa che possa essere: ${category.label} → ${subcategory.label}. È un suggerimento da verificare: controlla categoria, nome e descrizione e correggili se necessario prima di aggiungere il punto.`
+            : `BIN suggerisce: ${category.label} → ${subcategory.label}. Ha preparato anche una proposta di nome e descrizione: controlla i campi e modifica tutto ciò che vuoi prima di aggiungere il punto.`
         );
       } else {
         setNewPointPhotoBase64(null);
