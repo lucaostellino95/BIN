@@ -1674,6 +1674,7 @@ export default function HomeScreen() {
       <BinAiAssistantModal
         visible={binAiOpen}
         contextPoint={binAiContextPoint}
+        onReturnToReport={() => { setBinAiOpen(false); setReportModalOpen(true); }}
         onClose={() => { setBinAiHighlightedPointIds(null); setBinAiContextPoint(null); setBinAiOpen(false); }}
         onResultsChange={(pointIds, matchingPoints = []) => {
           setBinAiHighlightedPointIds(pointIds);
