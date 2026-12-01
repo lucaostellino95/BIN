@@ -653,7 +653,7 @@ export default function HomeScreen() {
     const client = supabase;
     if (!client) return;
     let mounted = true;
-    let notificationChannel: ReturnType<typeof client.channel> | null = null;
+    let notificationChannel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
 
     async function checkPushPreference(userId: string) {
       if (!mounted || pushPromptShownRef.current) return;
