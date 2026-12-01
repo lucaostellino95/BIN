@@ -1270,7 +1270,7 @@ export default function HomeScreen() {
             longitudeDelta: 0.008,
           }}
           showsUserLocation={true}
-          maxZoomLevel={19}
+          maxZoomLevel={18}
           showsMyLocationButton={false}
           showsCompass={false}
           onPress={handleMapTap}
@@ -1973,7 +1973,7 @@ export default function HomeScreen() {
                 initialRegion={addPointMapRegion}
                 onRegionChangeComplete={setAddPointMapRegion}
                 showsUserLocation={Boolean(position)}
-                 maxZoomLevel={19}
+                 maxZoomLevel={18}
                 showsMyLocationButton={false}
                 showsCompass={false}
               >
