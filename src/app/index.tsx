@@ -1670,7 +1670,7 @@ export default function HomeScreen() {
           const selected = customPoints.find((item) => item.id === point.id);
           if (selected) openPointCard(selected);
         }}
-        onAddPoint={() => { setBinAiOpen(false); openAddPointFlow(); }}
+        onAddPoint={() => { setBinAiHighlightedPointIds(null); setBinAiOpen(false); openAddPointFlow(); }}
       />
       <NotificationCenterModal
         visible={notificationCenterOpen}
