@@ -424,6 +424,7 @@ export default function HomeScreen() {
   const [myActivityModalOpen, setMyActivityModalOpen] = useState(false);
   const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
   const [binAiOpen, setBinAiOpen] = useState(false);
+  const [binAiHighlightedPointIds, setBinAiHighlightedPointIds] = useState<string[]>([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
@@ -1488,7 +1489,11 @@ export default function HomeScreen() {
       )
     : [];
 
-  const mapPoints = selectingDuplicateOnMap ? demoPoints : visibleDemoPoints;
+  const mapPoints = selectingDuplicateOnMap
+    ? demoPoints
+    : binAiHighlightedPointIds.length > 0
+      ? demoPoints.filter((point) => binAiHighlightedPointIds.includes(point.id))
+      : visibleDemoPoints;
 
   const filterPanelHeight = filtersExpanded
     ? Math.min(height * 0.72, 620)
@@ -1649,7 +1654,16 @@ export default function HomeScreen() {
       />
       <BinAiAssistantModal
         visible={binAiOpen}
-        onClose={() => setBinAiOpen(false)}
+        onClose={() => { setBinAiHighlightedPointIds([]); setBinAiOpen(false); }}
+        onResultsChange={(pointIds) => {
+          setBinAiHighlightedPointIds(pointIds);
+          const matchingPoints = customPoints.filter((point) => pointIds.includes(point.id));
+          if (matchingPoints.length === 1) {
+            mapRef?.animateToRegion({ latitude: matchingPoints[0].latitude, longitude: matchingPoints[0].longitude, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 650);
+          } else if (matchingPoints.length > 1) {
+            mapRef?.fitToCoordinates(matchingPoints.map((point) => ({ latitude: point.latitude, longitude: point.longitude })), { edgePadding: { top: 150, right: 70, bottom: 190, left: 70 }, animated: true });
+          }
+        }}
         points={customPoints}
         position={position ? { latitude: position.latitude, longitude: position.longitude } : null}
         onOpenPoint={(point) => {
