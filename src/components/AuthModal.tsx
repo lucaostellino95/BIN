@@ -29,8 +29,31 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
   const [mode, setMode] = useState<'signin' | 'signup' | 'recover' | 'update-password'>('signin');
   const [loading, setLoading] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [profileName, setProfileName] = useState('');
+  const [editingProfileName, setEditingProfileName] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [accountCreatedAt, setAccountCreatedAt] = useState<string | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [notice, setNotice] = useState('');
   const [recoveryVisible, setRecoveryVisible] = useState(false);
+
+  async function loadProfile(userId: string) {
+    const client = supabase;
+    if (!client) return;
+    const { data, error } = await client
+      .from('profiles')
+      .select('display_name')
+      .eq('id', userId)
+      .maybeSingle();
+    if (!error) setProfileName(data?.display_name ?? '');
+  }
+
+  async function loadProfileForCurrentUser() {
+    const client = supabase;
+    if (!client) return;
+    const { data: { user } } = await client.auth.getUser();
+    if (user) await loadProfile(user.id);
+  }
 
   useEffect(() => {
     const client = supabase;
@@ -106,6 +129,10 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
     const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       setUserEmail(session?.user.email ?? null);
+      setAccountCreatedAt(session?.user.created_at ?? null);
+      setEmailVerified(!!session?.user.email_confirmed_at);
+      if (session?.user.id) void loadProfile(session.user.id);
+      else setProfileName('');
 
       if (event === 'PASSWORD_RECOVERY') {
         setRecoveryVisible(true);
@@ -120,7 +147,12 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
     });
 
     void client.auth.getSession().then(({ data }) => {
-      if (mounted) setUserEmail(data.session?.user.email ?? null);
+      if (!mounted) return;
+      setUserEmail(data.session?.user.email ?? null);
+      setAccountCreatedAt(data.session?.user.created_at ?? null);
+      setEmailVerified(!!data.session?.user.email_confirmed_at);
+      if (data.session?.user.id) void loadProfile(data.session.user.id);
+      else setProfileName('');
     });
 
     void Linking.getInitialURL()
@@ -202,6 +234,45 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
     const { error } = await supabase.auth.signOut();
     setLoading(false);
     setNotice(error ? error.message : 'Hai effettuato la disconnessione.');
+    if (!error) {
+      setProfileName('');
+      setEditingProfileName(false);
+      setAccountCreatedAt(null);
+      setEmailVerified(false);
+    }
+  }
+
+  async function saveProfileName() {
+    const client = supabase;
+    if (!client) {
+      setNotice('Configurazione Supabase non disponibile.');
+      return;
+    }
+    const cleanName = profileName.trim();
+    if (cleanName.length < 2 || cleanName.length > 30) {
+      setNotice('Il nome visualizzato deve contenere da 2 a 30 caratteri.');
+      return;
+    }
+    setSavingProfile(true);
+    setNotice('');
+    try {
+      const { data: { user }, error: userError } = await client.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error('Devi accedere per modificare il profilo.');
+      const { error } = await client.from('profiles').upsert({
+        id: user.id,
+        display_name: cleanName,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) throw error;
+      setProfileName(cleanName);
+      setEditingProfileName(false);
+      setNotice('Nome visualizzato aggiornato.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non è stato possibile aggiornare il profilo.');
+    } finally {
+      setSavingProfile(false);
+    }
   }
 
   async function sendPasswordRecovery() {
@@ -304,9 +375,48 @@ export default function AuthModal({ visible, onClose }: AuthModalProps) {
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {userEmail && mode !== 'update-password' ? (
                 <View style={styles.loggedInBox}>
-                  <Text style={styles.loggedInTitle}>Sei connesso!</Text>
-                  <Text style={styles.loggedInEmail}>{userEmail}</Text>
-                  <Text style={styles.helper}>Ora puoi usare il tuo account per le funzioni collaborative di BIN.</Text>
+                  <Text style={styles.loggedInTitle}>Il tuo account BIN</Text>
+                  <View style={styles.accountInfoCard}>
+                    <Text style={styles.accountInfoLabel}>EMAIL</Text>
+                    <Text style={styles.loggedInEmail}>{userEmail}</Text>
+                    <Text style={[styles.accountStatus, { color: emailVerified ? '#2F7650' : '#B7791F' }]}>
+                      {emailVerified ? '✓ Email verificata' : 'Email non ancora verificata'}
+                    </Text>
+                    {accountCreatedAt ? (
+                      <Text style={styles.accountCreated}>Iscritto dal {new Date(accountCreatedAt).toLocaleDateString('it-IT')}</Text>
+                    ) : null}
+                  </View>
+
+                  <Text style={styles.accountSectionTitle}>NOME VISUALIZZATO</Text>
+                  {editingProfileName ? (
+                    <>
+                      <TextInput
+                        value={profileName}
+                        onChangeText={setProfileName}
+                        placeholder="Come vuoi apparire su BIN"
+                        placeholderTextColor="#91A398"
+                        autoCapitalize="words"
+                        maxLength={30}
+                        style={styles.input}
+                      />
+                      <View style={styles.profileActions}>
+                        <TouchableOpacity style={styles.secondaryButton} onPress={() => { setEditingProfileName(false); void loadProfileForCurrentUser(); }} disabled={savingProfile}>
+                          <Text style={styles.secondaryButtonText}>Annulla</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.saveProfileButton} onPress={saveProfileName} disabled={savingProfile}>
+                          {savingProfile ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>Salva nome</Text>}
+                        </TouchableOpacity>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={styles.profileNameRow}>
+                      <Text style={styles.profileNameValue}>{profileName || 'Non impostato'}</Text>
+                      <TouchableOpacity onPress={() => { setNotice(''); setEditingProfileName(true); }} style={styles.editNameButton}>
+                        <Text style={styles.editNameText}>Modifica</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  <Text style={styles.helper}>Questo nome potrà essere mostrato agli altri utenti insieme ai tuoi contributi su BIN.</Text>
                   <TouchableOpacity style={styles.primaryButton} onPress={signOut} disabled={loading}>
                     {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>Esci dall’account</Text>}
                   </TouchableOpacity>
@@ -501,6 +611,19 @@ const styles = StyleSheet.create({
   helper: { color: '#789080', fontSize: 11, lineHeight: 16, marginTop: 13 },
   notice: { color: '#315641', backgroundColor: '#F0F5F1', borderRadius: 12, padding: 12, marginTop: 16, fontSize: 12, lineHeight: 18 },
   loggedInBox: { paddingVertical: 8 },
-  loggedInTitle: { color: '#204B3A', fontSize: 18, fontWeight: '800' },
-  loggedInEmail: { color: '#315641', fontSize: 14, marginTop: 8 },
+  loggedInTitle: { color: '#204B3A', fontSize: 20, fontWeight: '800', marginBottom: 16 },
+  loggedInEmail: { color: '#315641', fontSize: 14, marginTop: 7 },
+  accountInfoCard: { backgroundColor: '#F3F7F3', borderRadius: 15, padding: 14, marginBottom: 22 },
+  accountInfoLabel: { color: '#789080', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  accountStatus: { fontSize: 11, fontWeight: '700', marginTop: 7 },
+  accountCreated: { color: '#829087', fontSize: 11, marginTop: 8 },
+  accountSectionTitle: { color: '#789080', fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 8 },
+  profileNameRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#DCE7DE', borderRadius: 13, paddingHorizontal: 13, backgroundColor: '#FBFDFC' },
+  profileNameValue: { color: '#204B3A', fontSize: 14, fontWeight: '600' },
+  editNameButton: { paddingHorizontal: 9, paddingVertical: 8 },
+  editNameText: { color: '#47745A', fontSize: 12, fontWeight: '800' },
+  profileActions: { flexDirection: 'row', gap: 9, marginTop: 10 },
+  secondaryButton: { flex: 1, borderWidth: 1, borderColor: '#DCE7DE', borderRadius: 13, paddingVertical: 13, alignItems: 'center' },
+  secondaryButtonText: { color: '#47745A', fontSize: 13, fontWeight: '700' },
+  saveProfileButton: { flex: 1, backgroundColor: '#204B3A', borderRadius: 13, paddingVertical: 13, alignItems: 'center' },
 });
