@@ -458,7 +458,6 @@ export default function HomeScreen() {
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false);
   const markerPressRef = useRef(false);
   const [pointSheetExpanded, setPointSheetExpanded] = useState(false);
-  const [showUserLocation, setShowUserLocation] = useState(true);
   const { width, height } = useWindowDimensions();
   const isCompactIphone = Platform.OS === 'ios' && width < 600;
 
@@ -1267,7 +1266,7 @@ export default function HomeScreen() {
             latitudeDelta: 0.008,
             longitudeDelta: 0.008,
           }}
-          showsUserLocation={showUserLocation}
+          showsUserLocation
           showsMyLocationButton={false}
           showsCompass={false}
           onPress={handleMapTap}
@@ -1672,8 +1671,6 @@ export default function HomeScreen() {
                 onPress={() => {
                   setSelectedPoint(null);
                   setPointSheetExpanded(false);
-                  setShowUserLocation(false);
-                  setTimeout(() => setShowUserLocation(true), 150);
                 }}
                 accessibilityLabel="Chiudi scheda punto"
               >
