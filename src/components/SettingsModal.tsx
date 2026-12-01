@@ -6,14 +6,12 @@ type SettingsModalProps = {
   visible: boolean;
   onClose: () => void;
   onAccountPress: () => void;
-  mapAppearance: 'auto' | 'day' | 'night';
-  onMapAppearanceChange: (appearance: 'auto' | 'day' | 'night') => void;
 };
 type InfoPage = 'privacy' | 'about' | null;
 
 const FONT_FAMILY = Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' });
 
-export default function SettingsModal({ visible, onClose, onAccountPress, mapAppearance, onMapAppearanceChange }: SettingsModalProps) {
+export default function SettingsModal({ visible, onClose, onAccountPress }: SettingsModalProps) {
   const [infoPage, setInfoPage] = useState<InfoPage>(null);
 
   function closeSettings() {
@@ -51,26 +49,6 @@ export default function SettingsModal({ visible, onClose, onAccountPress, mapApp
               </View>
               <Text style={styles.chevron}>›</Text>
             </TouchableOpacity>
-            <Text style={styles.sectionTitle}>MAPPA</Text>
-            <View style={styles.mapAppearanceCard}>
-              <Text style={styles.mapAppearanceTitle}>Aspetto della mappa</Text>
-              <Text style={styles.mapAppearanceSubtitle}>Scegli come visualizzare la mappa di BIN</Text>
-              <View style={styles.appearanceOptions}>
-                {([{ value: 'day', label: 'Giorno', icon: '☀' }, { value: 'night', label: 'Notte', icon: '☾' }, { value: 'auto', label: 'Auto', icon: '◐' }] as const).map((option) => (
-                  <TouchableOpacity
-                    key={option.value}
-                    style={[styles.appearanceOption, mapAppearance === option.value && styles.appearanceOptionSelected]}
-                    onPress={() => onMapAppearanceChange(option.value)}
-                    activeOpacity={0.75}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: mapAppearance === option.value }}
-                  >
-                    <Text style={[styles.appearanceIcon, mapAppearance === option.value && styles.appearanceTextSelected]}>{option.icon}</Text>
-                    <Text style={[styles.appearanceLabel, mapAppearance === option.value && styles.appearanceTextSelected]}>{option.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
             <Text style={styles.sectionTitle}>INFORMAZIONI</Text>
             <TouchableOpacity style={styles.row} onPress={() => setInfoPage('privacy')} activeOpacity={0.75} accessibilityRole="button">
               <View style={styles.iconBox}><Text style={styles.rowIcon}>◈</Text></View>
@@ -149,15 +127,6 @@ const styles = StyleSheet.create({
   rowTitle: { color: '#204B3A', fontSize: 15, fontWeight: '700', fontFamily: FONT_FAMILY },
   rowSubtitle: { color: '#78877D', fontSize: 11, lineHeight: 16, marginTop: 4, fontFamily: FONT_FAMILY },
   chevron: { color: '#8B9A90', fontSize: 27, marginLeft: 8, fontFamily: FONT_FAMILY },
-  mapAppearanceCard: { backgroundColor: '#FFFFFF', borderRadius: 17, padding: 15, marginBottom: 22, shadowColor: '#173A2A', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 5, elevation: 2 },
-  mapAppearanceTitle: { color: '#204B3A', fontSize: 15, fontWeight: '700', fontFamily: FONT_FAMILY },
-  mapAppearanceSubtitle: { color: '#78877D', fontSize: 11, lineHeight: 16, marginTop: 4, marginBottom: 13, fontFamily: FONT_FAMILY },
-  appearanceOptions: { flexDirection: 'row', backgroundColor: '#F0F4F0', borderRadius: 13, padding: 4, gap: 5 },
-  appearanceOption: { flex: 1, minHeight: 66, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingVertical: 7 },
-  appearanceOptionSelected: { backgroundColor: '#204B3A' },
-  appearanceIcon: { color: '#587063', fontSize: 21, lineHeight: 25, fontFamily: FONT_FAMILY },
-  appearanceLabel: { color: '#53665A', fontSize: 12, fontWeight: '700', marginTop: 2, fontFamily: FONT_FAMILY },
-  appearanceTextSelected: { color: '#FFFFFF' },
   footer: { alignItems: 'center', marginTop: 48 },
   footerLogo: { color: '#204B3A', fontSize: 28, fontWeight: '900', fontFamily: FONT_FAMILY },
   footerText: { color: '#8A9A90', fontSize: 12, marginTop: 2, fontFamily: FONT_FAMILY },
