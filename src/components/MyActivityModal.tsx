@@ -14,7 +14,7 @@ type ActivityItem = {
   pointId: string;
 };
 
-type Props = { visible: boolean; onClose: () => void };
+type Props = { visible: boolean; onClose: () => void; onOpenPoint: (pointId: string) => void };
 type Filter = 'Tutto' | 'Punti' | 'Segnalazioni' | 'Conferme';
 const FONT = Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' });
 
@@ -30,7 +30,7 @@ function statusForReview(status: string) {
   return { label: 'In attesa di verifica', tone: 'orange' as const };
 }
 
-export default function MyActivityModal({ visible, onClose }: Props) {
+export default function MyActivityModal({ visible, onClose, onOpenPoint }: Props) {
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [filter, setFilter] = useState<Filter>('Tutto');
   const [loading, setLoading] = useState(false);
@@ -75,8 +75,11 @@ export default function MyActivityModal({ visible, onClose }: Props) {
       });
       (contributionsResult.data ?? []).forEach((row) => {
         const status = statusForReview(row.review_status);
-        const detail = row.details && typeof row.details === 'object' ? (row.details as Record<string, unknown>).report_type : null;
-        next.push({ id: row.id, kind: 'contribution', title: titles.get(row.point_id) ?? 'Punto BIN', description: typeof detail === 'string' ? detail : 'Segnalazione inviata', status: status.label, statusTone: status.tone, createdAt: row.created_at, pointId: row.point_id });
+        const detailData = row.details && typeof row.details === 'object' ? row.details as Record<string, unknown> : {};
+        const reportType = detailData.report_type;
+        const message = detailData.message;
+        const description = [typeof reportType === 'string' ? reportType : 'Segnalazione inviata', typeof message === 'string' && message.trim() ? message.trim() : ''].filter(Boolean).join(' · ');
+        next.push({ id: row.id, kind: 'contribution', title: titles.get(row.point_id) ?? 'Punto BIN', description, status: status.label, statusTone: status.tone, createdAt: row.created_at, pointId: row.point_id });
       });
       (duplicatesResult.data ?? []).forEach((row) => {
         const status = statusForReview(row.review_status);
@@ -138,7 +141,7 @@ export default function MyActivityModal({ visible, onClose }: Props) {
           {!!error && <View style={styles.empty}><Text style={styles.error}>{error}</Text></View>}
           {!loading && !error && filtered.length === 0 ? <View style={styles.empty}><Text style={styles.emptyTitle}>Ancora nessuna attività</Text><Text style={styles.muted}>Quando inserirai un punto, invierai una segnalazione o confermerai un servizio, la troverai qui.</Text></View> : null}
           {!loading && filtered.map((item) => (
-            <View key={item.kind + item.id} style={styles.item}>
+            <TouchableOpacity key={item.kind + item.id} style={styles.item} onPress={() => onOpenPoint(item.pointId)} activeOpacity={0.75} accessibilityRole="button">
               <View style={styles.itemIcon}><Text style={styles.itemIconText}>{iconFor(item.kind)}</Text></View>
               <View style={styles.itemCopy}>
                 <Text style={styles.itemTitle}>{item.title}</Text>
@@ -148,7 +151,7 @@ export default function MyActivityModal({ visible, onClose }: Props) {
                   <Text style={styles.statusText}>{item.status}</Text>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
           ))}
           <Text style={styles.footnote}>Le attività mostrano lo stato registrato nel database. Una segnalazione non comporta automaticamente la modifica o la rimozione del punto.</Text>
         </ScrollView>
