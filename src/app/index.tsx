@@ -28,7 +28,7 @@ import AuthModal from '../components/AuthModal';
 import SettingsModal from '../components/SettingsModal';
 import MyActivityModal from '../components/MyActivityModal';
 import NotificationCenterModal from '../components/NotificationCenterModal';
-import { disablePushNotifications, enablePushNotifications, getPushPreference, savePushPromptChoice } from '../lib/notifications';
+import { disablePushNotifications, enablePushNotifications, getPushPreference, isPushRuntimeReady, savePushPromptChoice } from '../lib/notifications';
 
 
 // Tipografia BIN: caratteri di sistema nativi, familiari e leggibili su entrambe le piattaforme.
@@ -648,7 +648,7 @@ export default function HomeScreen() {
           .is('read_at', null);
         if (!countError && mounted) setUnreadNotificationCount(count ?? 0);
 
-        if (preference?.push_prompted_at || preference?.push_enabled) return;
+        if (!isPushRuntimeReady() || preference?.push_prompted_at || preference?.push_enabled) return;
         Alert.alert(
           'Vuoi attivare le notifiche BIN?',
           'Ti avviseremo quando una tua segnalazione viene registrata o verificata e quando la community aggiorna i punti che hai inserito. Puoi cambiare scelta in qualsiasi momento da Impostazioni.',
