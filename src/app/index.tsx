@@ -433,6 +433,7 @@ export default function HomeScreen() {
   const [newPointName, setNewPointName] = useState('');
   const [newPointDescription, setNewPointDescription] = useState('');
   const [newPointPhotoUri, setNewPointPhotoUri] = useState<string | null>(null);
+  const [skipCameraPrivacyInfo, setSkipCameraPrivacyInfo] = useState(false);
   const [newPointPosition, setNewPointPosition] = useState<{ latitude: number; longitude: number; accuracy: number | null } | null>(null);
   const [addPointMapRegion, setAddPointMapRegion] = useState({
     latitude: 45.0703,
@@ -769,8 +770,17 @@ export default function HomeScreen() {
     addPointMapRef.current?.animateToRegion(nextRegion, 500);
   }
 
-  function openPointCamera() {
-    // Mostra sempre l'informativa aggiornata prima di aprire la fotocamera.
+  async function openPointCamera() {
+    try {
+      const skipInfo = await AsyncStorage.getItem('bin_camera_privacy_info_skip_v1');
+      if (skipInfo === 'true') {
+        await launchPointCamera();
+        return;
+      }
+    } catch {
+      // Se la preferenza non è leggibile, mostriamo l'informativa per sicurezza.
+    }
+    setSkipCameraPrivacyInfo(false);
     setAddPointStep('cameraInfo');
   }
 
@@ -812,6 +822,13 @@ export default function HomeScreen() {
   }
 
   async function continueFromCameraInfo() {
+    if (skipCameraPrivacyInfo) {
+      try {
+        await AsyncStorage.setItem('bin_camera_privacy_info_skip_v1', 'true');
+      } catch {
+        // Se non è possibile salvare la preferenza, l'informativa verrà mostrata di nuovo.
+      }
+    }
     await launchPointCamera();
   }
 
@@ -1825,6 +1842,18 @@ export default function HomeScreen() {
                   Il riconoscimento AI non è ancora attivo: per ora la foto resta temporaneamente sul dispositivo e non viene inviata a Google. Quando attiveremo Gemini, prima di qualsiasi invio ti mostreremo un’informativa specifica e chiederemo il tuo consenso. Nel piano gratuito Google può utilizzare i contenuti inviati per migliorare i propri servizi. Potrai sempre scegliere l’inserimento manuale senza inviare fotografie.
                 </Text>
               </View>
+              <TouchableOpacity
+                onPress={() => setSkipCameraPrivacyInfo((current) => !current)}
+                activeOpacity={0.75}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: skipCameraPrivacyInfo }}
+                style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginBottom: 18, paddingVertical: 5, paddingRight: 8 }}
+              >
+                <View style={{ width: 21, height: 21, borderRadius: 6, borderWidth: 1.5, borderColor: skipCameraPrivacyInfo ? '#204B3A' : '#9AA99D', backgroundColor: skipCameraPrivacyInfo ? '#204B3A' : '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                  {skipCameraPrivacyInfo ? <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900', lineHeight: 17 }}>✓</Text> : null}
+                </View>
+                <Text style={{ color: '#486052', fontSize: 12, fontWeight: '600' }}>Non mostrare più questo messaggio</Text>
+              </TouchableOpacity>
               <TouchableOpacity onPress={() => { void continueFromCameraInfo(); }} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>Ho capito, continua</Text>
               </TouchableOpacity>
