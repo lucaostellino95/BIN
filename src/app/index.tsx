@@ -22,6 +22,7 @@ import MapView, { Marker, UrlTile } from 'react-native-maps';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
+import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import AuthModal from '../components/AuthModal';
@@ -30,6 +31,15 @@ import MyActivityModal from '../components/MyActivityModal';
 import NotificationCenterModal from '../components/NotificationCenterModal';
 import { disablePushNotifications, enablePushNotifications, getPushPreference, isPushRuntimeReady, savePushPromptChoice } from '../lib/notifications';
 
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 // Tipografia BIN: caratteri di sistema nativi, familiari e leggibili su entrambe le piattaforme.
 const BIN_FONT_FAMILY = Platform.select({
@@ -627,6 +637,16 @@ export default function HomeScreen() {
     return () => {
       isMounted = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener(() => {
+      setNotificationCenterOpen(true);
+    });
+    void Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) setNotificationCenterOpen(true);
+    }).catch(() => undefined);
+    return () => subscription.remove();
   }, []);
 
   useEffect(() => {
@@ -1550,7 +1570,10 @@ export default function HomeScreen() {
         activeOpacity={0.75}
         accessibilityLabel="Notifiche"
       >
-        <Text style={styles.settingsIcon}>♧</Text>
+        <Svg width={25} height={25} viewBox="0 0 24 24">
+          <Path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" fill="none" stroke="#315641" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M10 21h4" fill="none" stroke="#315641" strokeWidth={1.8} strokeLinecap="round" />
+        </Svg>
         {unreadNotificationCount > 0 ? (
           <View style={styles.notificationBadge}>
             <Text style={styles.notificationBadgeText}>{unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}</Text>
