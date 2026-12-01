@@ -1,8 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const MODEL = "gemini-3.1-flash-lite";
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-const MAX_POINTS = 100;
+const MAX_POINTS = 300;
 const MAX_HISTORY = 8;
 
 const corsHeaders = {
@@ -30,21 +31,94 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Messaggio non valido o troppo lungo." }, 400);
     }
 
-    const rawPoints = Array.isArray(body?.points) ? body.points.slice(0, MAX_POINTS) : [];
-    const points = rawPoints.flatMap((point: Record<string, unknown>) => {
-      if (!point || typeof point.id !== "string" || typeof point.title !== "string" ||
-          typeof point.subcategoryId !== "string") return [];
+    const latitude = typeof body?.position?.latitude === "number" &&
+      Number.isFinite(body.position.latitude) && Math.abs(body.position.latitude) <= 90
+      ? body.position.latitude : null;
+    const longitude = typeof body?.position?.longitude === "number" &&
+      Number.isFinite(body.position.longitude) && Math.abs(body.position.longitude) <= 180
+      ? body.position.longitude : null;
+    const hasPosition = latitude !== null && longitude !== null;
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+    const authorization = req.headers.get("Authorization");
+    if (!supabaseUrl || !supabaseKey || !authorization) {
+      return json({ error: "Connessione al database BIN non disponibile." }, 503);
+    }
+    const db = createClient(supabaseUrl, supabaseKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const [subcategoriesResult, categoriesResult] = await Promise.all([
+      db.from("subcategories").select("id,slug,category_id"),
+      db.from("categories").select("id,name"),
+    ]);
+    if (subcategoriesResult.error || categoriesResult.error) {
+      console.error("BIN AI taxonomy query failed", subcategoriesResult.error?.message, categoriesResult.error?.message);
+      return json({ error: "Non riesco a leggere le categorie di BIN. Riprova tra poco." }, 502);
+    }
+    const subcategoryMap = new Map((subcategoriesResult.data ?? []).map((item) => [item.id, item.slug]));
+    const categoryMap = new Map((categoriesResult.data ?? []).map((item) => [item.id, item.name]));
+
+    const allFeatures: Array<{ properties?: Record<string, unknown> | null; geometry?: { coordinates?: number[] } | null }> = [];
+    const pageSize = 1000;
+    for (let offset = 0; offset < 20000; offset += pageSize) {
+      const { data, error } = await db.from("points")
+        .select("id,category_id,subcategory_id,title,description,location,record_status,created_at")
+        .neq("record_status", "archived")
+        .order("created_at", { ascending: false })
+        .range(offset, offset + pageSize - 1)
+        .geojson();
+      if (error) {
+        console.error("BIN AI points query failed", error.message);
+        return json({ error: "Non riesco a cercare i punti nel database BIN. Riprova tra poco." }, 502);
+      }
+      const features = (data as { features?: typeof allFeatures } | null)?.features ?? [];
+      allFeatures.push(...features);
+      if (features.length < pageSize) break;
+    }
+
+    const radians = (value: number) => value * Math.PI / 180;
+    const distanceBetween = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+      const dLat = radians(lat2 - lat1);
+      const dLon = radians(lon2 - lon1);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    };
+
+    const databasePoints = allFeatures.flatMap((feature) => {
+      const p = feature.properties;
+      const coordinates = feature.geometry?.coordinates;
+      if (!p || !coordinates || coordinates.length < 2) return [];
+      const subcategoryId = subcategoryMap.get(String(p.subcategory_id ?? ""));
+      if (!subcategoryId) return [];
+      const pointLat = Number(coordinates[1]);
+      const pointLon = Number(coordinates[0]);
+      if (!Number.isFinite(pointLat) || !Number.isFinite(pointLon)) return [];
+      const distanceMeters = hasPosition
+        ? Math.round(distanceBetween(latitude!, longitude!, pointLat, pointLon))
+        : null;
       return [{
-        id: point.id.slice(0, 100),
-        title: point.title.slice(0, 120),
-        categoryId: typeof point.categoryId === "string" ? point.categoryId.slice(0, 60) : "",
-        subcategoryId: point.subcategoryId.slice(0, 80),
-        description: typeof point.description === "string" ? point.description.slice(0, 180) : "",
-        distanceMeters: typeof point.distanceMeters === "number" && Number.isFinite(point.distanceMeters)
-          ? Math.max(0, Math.round(point.distanceMeters))
-          : null,
+        id: String(p.id),
+        title: String(p.title ?? subcategoryId).slice(0, 120),
+        categoryId: String(p.category_id ?? ""),
+        categoryName: categoryMap.get(String(p.category_id ?? "")) ?? "",
+        subcategoryId,
+        description: String(p.description ?? "").slice(0, 180),
+        latitude: pointLat,
+        longitude: pointLon,
+        distanceMeters,
+        createdAt: String(p.created_at ?? ""),
       }];
     });
+
+    const candidates = hasPosition
+      ? databasePoints.filter((point) => point.distanceMeters !== null && point.distanceMeters <= 100000)
+          .sort((a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0)).slice(0, MAX_POINTS)
+      : databasePoints.slice(0, MAX_POINTS);
+
+    const points = candidates.map(({ latitude: _lat, longitude: _lon, createdAt: _created, ...point }) => point);
 
     const rawHistory = Array.isArray(body?.history) ? body.history.slice(-MAX_HISTORY) : [];
     const history = rawHistory.flatMap((item: Record<string, unknown>) => {
@@ -52,13 +126,7 @@ Deno.serve(async (req: Request) => {
       return [{ role: item.role, text: item.text.slice(0, 500) }];
     });
 
-    const position = body?.position &&
-      typeof body.position.latitude === "number" &&
-      typeof body.position.longitude === "number" &&
-      Number.isFinite(body.position.latitude) &&
-      Number.isFinite(body.position.longitude)
-      ? { available: true }
-      : { available: false };
+    const position = { available: hasPosition };
 
     const systemInstruction = `Sei BIN AI, l'assistente ufficiale dell'app BIN, una mappa collaborativa di servizi e punti utili sul territorio. Rispondi sempre in italiano, con tono amichevole, chiaro e concreto. Sei un assistente integrato nella mappa, non un chatbot generico.
 
@@ -68,7 +136,7 @@ REGOLE FONDAMENTALI:
 - Se la persona cerca una categoria o un servizio entro un raggio, seleziona TUTTI gli ID dei punti realmente pertinenti presenti nei dati e compatibili con la richiesta, non soltanto il più vicino. Considera ogni punto singolarmente e includi tutti quelli che rientrano nel raggio richiesto. Non selezionare un punto solo perché il titolo contiene una parola simile.
 - Se la posizione è disponibile e la richiesta dice "vicino", "intorno", "nei dintorni" o simili, ordina mentalmente per distanza. Per una ricerca generica usa un raggio predefinito di 5 km; per "cosa c'è qui intorno" usa 2 km; per aree cani e parcheggi usa 50 km. Se l'utente specifica una distanza, rispettala esattamente.
 - Se la posizione non è disponibile, non dichiarare distanze né dire che un punto è vicino alla persona.
-- Se non ci sono punti pertinenti, restituisci un elenco vuoto e spiega con gentilezza che non risultano punti corrispondenti tra quelli attualmente caricati in BIN. Puoi suggerire di ampliare il raggio o aggiungere una segnalazione.
+- Se non ci sono punti pertinenti, restituisci un elenco vuoto e spiega con gentilezza che non risultano punti corrispondenti tra quelli attualmente presenti nel database BIN. Puoi suggerire di ampliare il raggio o aggiungere una segnalazione.
 - Se l'utente vuole aggiungere/segnalare/inserire un punto, imposta intent "add_point" e spiega brevemente che lo accompagnerai nel flusso di inserimento.
 - Per domande generali su BIN o richieste conversazionali che non cercano punti e non chiedono di aggiungere un punto, usa intent "chat".
 - Non dichiarare di aver consultato internet o fonti esterne: in questa fase hai accesso solo ai dati forniti dall'app.
@@ -76,7 +144,7 @@ REGOLE FONDAMENTALI:
 
 Rispondi esclusivamente con JSON valido, senza markdown, con questa struttura:
 {"reply":"risposta in italiano","intent":"search|add_point|chat","matchingPointIds":["id esatto"],"radiusMeters":5000}
-matchingPointIds deve contenere al massimo 6 ID esatti presenti nei punti ricevuti. Per intent chat o add_point usa un array vuoto. radiusMeters deve essere un numero in metri oppure null. Per ricerche senza posizione usa null.`;
+matchingPointIds deve contenere al massimo 6 ID esatti presenti nei punti ricevuti dal database. Per intent chat o add_point usa un array vuoto. radiusMeters deve essere un numero in metri oppure null. Per ricerche senza posizione usa null.`;
 
     const context = {
       message,
@@ -144,10 +212,24 @@ matchingPointIds deve contenere al massimo 6 ID esatti presenti nei punti ricevu
       ? Math.min(100000, Math.round(parsed.radiusMeters))
       : null;
 
+    const matchingPoints = intent === "search"
+      ? candidates.filter((point) => matchingPointIds.includes(point.id)).slice(0, 6).map((point) => ({
+          id: point.id,
+          title: point.title,
+          categoryId: point.categoryId,
+          subcategoryId: point.subcategoryId,
+          description: point.description,
+          latitude: point.latitude,
+          longitude: point.longitude,
+          distanceMeters: point.distanceMeters,
+        }))
+      : [];
+
     return json({
       reply: typeof parsed.reply === "string" ? parsed.reply.slice(0, 700) : "Come posso aiutarti?",
       intent,
       matchingPointIds: intent === "search" ? matchingPointIds : [],
+      matchingPoints,
       radiusMeters: intent === "search" ? radiusMeters : null,
     });
   } catch (error) {
