@@ -497,8 +497,7 @@ export default function HomeScreen() {
           Math.min(sheetMaxTravelRef.current, sheetStartYRef.current + gestureState.dy)
         );
         const shouldExpand = gestureState.vy < -0.45 ||
-          (Math.abs(gestureState.vy) <= 0.45 && currentPosition < sheetMaxTravelRef.current / 2);
-        setPointSheetExpanded(shouldExpand);
+          (Math.abs(gestureState.vy) <= 0.45 && currentPosition < sheetMaxTravelRef.current / 2);        setPointSheetExpanded(shouldExpand);
       },
       onPanResponderTerminate: () => {
         setPointSheetExpanded(sheetExpandedRef.current);
@@ -997,8 +996,7 @@ export default function HomeScreen() {
     setFiltersExpanded(false);
   }
 
-  const demoPoints = position
-    ? [
+  const demoPoints = position    ? [
         ...DEMO_POINTS.map((point) => ({
           ...point,
           latitude: position.latitude + point.latitudeOffset,
@@ -1497,8 +1495,7 @@ export default function HomeScreen() {
               )}
             </View>
 
-            <View style={styles.pointFeatureGrid}>
-              <TouchableWithoutFeedback onPress={() => setUpdatesModalOpen(true)}>
+            <View style={styles.pointFeatureGrid}>              <TouchableWithoutFeedback onPress={() => setUpdatesModalOpen(true)}>
                 <View collapsable={false} style={styles.pointFeatureItem}>
                 <Text style={styles.pointFeatureIcon}>↻</Text>
                 <View style={styles.pointFeatureCopy}>
@@ -1826,11 +1823,19 @@ export default function HomeScreen() {
               </View>
               <Text style={{ color: '#204B3A', fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 10 }}>Una foto per aiutare BIN</Text>
               <Text style={{ color: '#647568', fontSize: 13, lineHeight: 20, textAlign: 'center', marginBottom: 18 }}>
-                La foto verrà utilizzata esclusivamente per analizzare il punto e suggerire categoria e sottocategoria.
+                La fotografia servirà ad aiutare BIN a riconoscere il punto e a suggerire categoria e sottocategoria.
               </Text>
-              <View style={{ backgroundColor: '#F1F5F1', borderRadius: 15, padding: 15, marginBottom: 22 }}>
+              <View style={{ backgroundColor: '#F1F5F1', borderRadius: 15, padding: 15, marginBottom: 12 }}>
                 <Text style={{ color: '#315641', fontSize: 12, lineHeight: 19 }}>
-                  Non verrà pubblicata né aggiunta alla scheda del punto. Potrai controllare e modificare ogni suggerimento prima di confermare la segnalazione.
+                  La foto non verrà pubblicata né aggiunta alla scheda del punto. Potrai controllare e modificare ogni suggerimento prima di confermare la segnalazione.
+                </Text>
+              </View>
+              <View style={{ backgroundColor: '#FFF7E8', borderColor: '#E8D6AE', borderWidth: 1, borderRadius: 15, padding: 15, marginBottom: 22 }}>
+                <Text style={{ color: '#795B27', fontSize: 12, fontWeight: '800', marginBottom: 5 }}>
+                  Informazione sulla privacy
+                </Text>
+                <Text style={{ color: '#795B27', fontSize: 12, lineHeight: 19 }}>
+                  Il riconoscimento AI non è ancora attivo: per ora la foto resta temporaneamente sul dispositivo e non viene inviata a Google. Quando attiveremo Gemini, prima di qualsiasi invio ti mostreremo un’informativa specifica e chiederemo il tuo consenso. Nel piano gratuito Google può utilizzare i contenuti inviati per migliorare i propri servizi. Potrai sempre scegliere l’inserimento manuale senza inviare fotografie.
                 </Text>
               </View>
               <TouchableOpacity onPress={() => { void continueFromCameraInfo(); }} activeOpacity={0.8} style={{ height: 48, borderRadius: 14, backgroundColor: '#204B3A', alignItems: 'center', justifyContent: 'center' }}>
@@ -1997,8 +2002,7 @@ const styles = StyleSheet.create({
   reportModalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 31, 21, 0.48)',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
+    justifyContent: 'center',    paddingHorizontal: 20,
     paddingVertical: 12,
   },
   reportModalCard: {
@@ -2497,8 +2501,7 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     color: '#315641',
   },
-  filterScroll: {
-    flex: 1,
+  filterScroll: {    flex: 1,
   },
   filterScrollContent: {
     paddingBottom: 10,
