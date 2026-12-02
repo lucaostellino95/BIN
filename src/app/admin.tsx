@@ -53,6 +53,9 @@ export default function BinAdminScreen() {
   const [analyzing, setAnalyzing] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [notice, setNotice] = useState('');
   const [authMode, setAuthMode] = useState<'password' | 'reset' | 'update' | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -290,7 +293,10 @@ export default function BinAdminScreen() {
         <View style={styles.loginCard}>
           <Text style={styles.title}>Scegli una nuova password</Text>
           <Text style={styles.muted}>Inserisci una password di almeno 8 caratteri per il tuo account BIN.</Text>
-          <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} placeholder="Nuova password" secureTextEntry />
+          <View style={styles.passwordInputRow}>
+            <TextInput style={[styles.input, styles.passwordInput]} value={newPassword} onChangeText={setNewPassword} placeholder="Nuova password" secureTextEntry={!showNewPassword} autoCapitalize="none" />
+            <Pressable style={styles.eyeButton} onPress={() => setShowNewPassword((value) => !value)} accessibilityRole="button" accessibilityLabel={showNewPassword ? 'Nascondi password' : 'Mostra password'}><Text style={styles.eyeText}>{showNewPassword ? '🙈' : '👁️'}</Text></Pressable>
+          </View>
           <Pressable style={styles.secondaryButton} onPress={updateRecoveredPassword} disabled={authMode !== null}>
             {authMode === 'update' ? <ActivityIndicator color={GREEN} /> : <Text style={styles.secondaryButtonText}>Salva nuova password</Text>}
           </Pressable>
@@ -310,7 +316,10 @@ export default function BinAdminScreen() {
           <Text style={styles.title}>Accedi</Text>
           <Text style={styles.muted}>Usa lo stesso account con cui gestisci BIN.</Text>
           <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" keyboardType="email-address" />
-          <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry />
+          <View style={styles.passwordInputRow}>
+            <TextInput style={[styles.input, styles.passwordInput]} value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry={!showLoginPassword} autoCapitalize="none" />
+            <Pressable style={styles.eyeButton} onPress={() => setShowLoginPassword((value) => !value)} accessibilityRole="button" accessibilityLabel={showLoginPassword ? 'Nascondi password' : 'Mostra password'}><Text style={styles.eyeText}>{showLoginPassword ? '🙈' : '👁️'}</Text></Pressable>
+          </View>
           <Pressable onPress={sendPasswordReset} disabled={authMode !== null} style={{ alignSelf: 'flex-end', paddingVertical: 4 }}>
             <Text style={styles.signOut}>{authMode === 'reset' ? 'Invio in corso…' : 'Password dimenticata?'}</Text>
           </Pressable>
@@ -356,7 +365,10 @@ export default function BinAdminScreen() {
             <Text style={styles.sectionTitle}>Cambia password</Text>
             <Text style={styles.muted}>Scegli una nuova password di almeno 8 caratteri.</Text>
             <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} placeholder="Nuova password" secureTextEntry autoCapitalize="none" />
-            <TextInput style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Conferma nuova password" secureTextEntry autoCapitalize="none" />
+            <View style={styles.passwordInputRow}>
+              <TextInput style={[styles.input, styles.passwordInput]} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Conferma nuova password" secureTextEntry={!showConfirmPassword} autoCapitalize="none" />
+              <Pressable style={styles.eyeButton} onPress={() => setShowConfirmPassword((value) => !value)} accessibilityRole="button" accessibilityLabel={showConfirmPassword ? 'Nascondi conferma password' : 'Mostra conferma password'}><Text style={styles.eyeText}>{showConfirmPassword ? '🙈' : '👁️'}</Text></Pressable>
+            </View>
             <View style={styles.passwordActions}>
               <Pressable style={styles.refreshButton} onPress={() => { setShowPasswordForm(false); setNewPassword(''); setConfirmPassword(''); }}><Text style={styles.refreshText}>Annulla</Text></Pressable>
               <Pressable style={styles.aiButton} onPress={updateAuthenticatedPassword} disabled={passwordSaving}>
@@ -447,6 +459,10 @@ const styles = StyleSheet.create({
   googleButtonText: { color: WHITE, fontWeight: '700', fontSize: 15 },
   separator: { color: MUTED, textAlign: 'center', fontSize: 12, marginVertical: 2 },
   input: { borderWidth: 1, borderColor: '#DDE4DC', borderRadius: 11, paddingHorizontal: 13, paddingVertical: 12, fontSize: 15, color: INK, backgroundColor: WHITE },
+  passwordInputRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#DDE4DC', borderRadius: 11, backgroundColor: WHITE },
+  passwordInput: { flex: 1, borderWidth: 0, backgroundColor: 'transparent' },
+  eyeButton: { minWidth: 46, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
+  eyeText: { fontSize: 19 },
   secondaryButton: { borderWidth: 1, borderColor: '#C9D6CB', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', minHeight: 46, justifyContent: 'center' },
   secondaryButtonText: { color: GREEN, fontWeight: '700' },
   footer: { color: MUTED, fontSize: 12, marginTop: 20 },
