@@ -19,7 +19,7 @@ type Analysis = {
   summary: string;
   reason: string;
   history_assessment: {
-    category: 'recurring_problem' | 'already_resolved' | 'possible_contradiction' | 'no_useful_history';
+    category: 'recurring_problem' | 'already_resolved' | 'possible_contradiction' | 'unverified_previous_reports' | 'no_useful_history';
     explanation: string;
     evidence: string[];
   };
@@ -509,6 +509,7 @@ function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze
               {analysis.history_assessment?.category === 'recurring_problem' ? 'Problema ricorrente'
                 : analysis.history_assessment?.category === 'already_resolved' ? 'Già risolto'
                 : analysis.history_assessment?.category === 'possible_contradiction' ? 'Possibile contraddizione'
+                : analysis.history_assessment?.category === 'unverified_previous_reports' ? 'Precedenti non verificati'
                 : 'Nessuno storico utile'}
             </Text>
             <Text style={styles.cardText}>{analysis.history_assessment?.explanation || 'Nessuna valutazione dello storico disponibile.'}</Text>
