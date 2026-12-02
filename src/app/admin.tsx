@@ -67,6 +67,19 @@ const PAPER = '#F5F6F1';
 const WHITE = '#FFFFFF';
 
 export default function BinAdminScreen() {
+  if (Platform.OS !== 'web') {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.title}>BIN Admin</Text>
+        <Text style={styles.muted}>La dashboard amministrativa è disponibile solo sul web.</Text>
+      </View>
+    );
+  }
+
+  return <BinAdminWebScreen />;
+}
+
+function BinAdminWebScreen() {
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -99,11 +112,7 @@ export default function BinAdminScreen() {
   const displayName = useMemo(() => user?.email ?? 'Account BIN', [user]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') {
-    return <View style={styles.center}><Text style={styles.title}>BIN Admin</Text><Text style={styles.muted}>La dashboard amministrativa è disponibile solo sul web.</Text></View>;
-  }
-
-  if (!supabase) {
+    if (!supabase) {
       setAuthLoading(false);
       return;
     }
