@@ -35,6 +35,12 @@ type QueueItem = {
   proposed_description?: string | null;
   details?: Record<string, unknown>;
   explanation?: string | null;
+  ai_analysis?: {
+    status: 'processing' | 'completed' | 'failed';
+    analysis: Analysis | null;
+    error_message?: string | null;
+    analyzed_at?: string | null;
+  } | null;
 };
 
 const GREEN = '#204B3A';
@@ -154,6 +160,18 @@ export default function BinAdminScreen() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setQueue(data);
+      const savedAnalyses: Record<string, Analysis> = {};
+      for (const item of data?.contributions ?? []) {
+        if (item.ai_analysis?.status === 'completed' && item.ai_analysis.analysis) {
+          savedAnalyses[`contribution:${item.id}`] = item.ai_analysis.analysis as Analysis;
+        }
+      }
+      for (const item of data?.duplicates ?? []) {
+        if (item.ai_analysis?.status === 'completed' && item.ai_analysis.analysis) {
+          savedAnalyses[`duplicate_report:${item.id}`] = item.ai_analysis.analysis as Analysis;
+        }
+      }
+      setAnalyses(savedAnalyses);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Non riesco a caricare le segnalazioni.');
     } finally {
@@ -461,8 +479,10 @@ function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze
       {item.proposed_operational_status ? <Text style={styles.cardText}>Stato proposto: {item.proposed_operational_status}</Text> : null}
       {item.proposed_title ? <Text style={styles.cardText}>Titolo proposto: {item.proposed_title}</Text> : null}
       {item.proposed_description ? <Text style={styles.cardText}>Descrizione proposta: {item.proposed_description}</Text> : null}
+      {item.ai_analysis?.status === 'processing' ? <Text style={styles.cardText}>BIN AI sta preparando la valutazione…</Text> : null}
+      {item.ai_analysis?.status === 'failed' ? <Text style={styles.error}>Analisi automatica non riuscita: {item.ai_analysis.error_message || 'puoi riprovare manualmente.'}</Text> : null}
       <Pressable style={styles.aiButton} onPress={onAnalyze} disabled={analyzing}>
-        {analyzing ? <ActivityIndicator color={WHITE} /> : <Text style={styles.aiButtonText}>Analizza con BIN AI</Text>}
+        {analyzing ? <ActivityIndicator color={WHITE} /> : <Text style={styles.aiButtonText}>{analysis ? 'Rianalizza con BIN AI' : item.ai_analysis?.status === 'failed' ? 'Riprova BIN AI' : 'Analizza con BIN AI'}</Text>}
       </Pressable>
       <View style={styles.decisionActions}>
         <Pressable style={[styles.decisionButton, styles.rejectButton]} onPress={() => onDecision('rejected')} disabled={moderating}>
