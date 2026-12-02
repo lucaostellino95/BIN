@@ -555,41 +555,76 @@ export default function HomeScreen() {
   ).current;
 
   useEffect(() => {
+    let active = true;
     let subscription: Location.LocationSubscription | null = null;
 
     async function startTracking() {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
 
+        if (!active) return;
         if (status !== 'granted') {
           setPermissionDenied(true);
           return;
         }
 
-        const current = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.High,
-        });
+        // Usa subito un'eventuale posizione recente già disponibile su iOS.
+        try {
+          const lastKnown = await Location.getLastKnownPositionAsync({
+            maxAge: 5 * 60 * 1000,
+            requiredAccuracy: 5000,
+          });
+          if (active && lastKnown) {
+            setPosition(lastKnown.coords);
+            setPermissionDenied(false);
+          }
+        } catch (error) {
+          console.warn('BIN: posizione memorizzata non disponibile', error);
+        }
 
-        setPosition(current.coords);
-        setPermissionDenied(false);
+        // La precisione bilanciata può funzionare anche quando il GPS ad alta
+        // precisione non riesce a ottenere un fix (ad esempio al chiuso).
+        try {
+          const current = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+          if (active) {
+            setPosition(current.coords);
+            setPermissionDenied(false);
+          }
+        } catch (error) {
+          console.warn('BIN: posizione aggiornata non disponibile', error);
+          if (active && !positionRef.current) setPermissionDenied(true);
+        }
 
-        subscription = await Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.High,
-            distanceInterval: 5,
-            timeInterval: 3000,
-          },
-          (location) => setPosition(location.coords)
-        );
+        if (!active) return;
+        try {
+          subscription = await Location.watchPositionAsync(
+            {
+              accuracy: Location.Accuracy.Balanced,
+              distanceInterval: 5,
+              timeInterval: 3000,
+            },
+            (location) => {
+              if (active) {
+                setPosition(location.coords);
+                setPermissionDenied(false);
+              }
+            }
+          );
+        } catch (error) {
+          console.warn('BIN: monitoraggio posizione non disponibile', error);
+        }
       } catch (error) {
-        console.warn('BIN: impossibile ottenere la posizione iniziale', error);
-        setPermissionDenied(true);
+        console.warn('BIN: inizializzazione localizzazione non riuscita', error);
+        if (active) setPermissionDenied(true);
       }
     }
 
     void startTracking();
 
     return () => {
+      active = false;
       subscription?.remove();
     };
   }, []);
