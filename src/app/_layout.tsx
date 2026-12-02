@@ -1,31 +1,31 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { DefaultTheme, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { DevSettings } from 'react-native';
 
-// Schermata diagnostica temporanea: esclude Router layout, tema,
-// splash screen e override del reload per isolare il runtime Expo Go.
-export default function RootLayout() {
-  return (
-    <View style={styles.screen}>
-      <Text style={styles.title}>BIN</Text>
-      <Text style={styles.subtitle}>Test runtime Expo Go</Text>
-    </View>
-  );
+import AppTabs from '@/components/app-tabs';
+
+// Expo Go 58.0.5 su iOS può perdere i moduli nativi quando DevSettings.reload()
+// avvia un reload interno. In sviluppo usiamo l'API Expo equivalente, che evita
+// quel percorso difettoso; nelle build di produzione non cambia nulla.
+if (__DEV__) {
+  const expoRuntime = (globalThis as typeof globalThis & {
+    expo?: { reloadAppAsync?: (reason?: string) => Promise<void> };
+  }).expo;
+
+  if (typeof expoRuntime?.reloadAppAsync === 'function') {
+    DevSettings.reload = () => {
+      void expoRuntime.reloadAppAsync?.('BIN: ricaricamento sicuro in sviluppo');
+    };
+    console.warn('BIN_DIAG: workaround reload Expo Go attivo');
+  }
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F5F6F1',
-  },
-  title: {
-    color: '#204B3A',
-    fontSize: 32,
-    fontWeight: '800',
-  },
-  subtitle: {
-    marginTop: 8,
-    color: '#718078',
-    fontSize: 14,
-  },
-});
+SplashScreen.preventAutoHideAsync();
+
+export default function TabLayout() {
+  return (
+    <ThemeProvider value={DefaultTheme}>
+      <AppTabs />
+    </ThemeProvider>
+  );
+}
