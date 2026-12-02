@@ -553,11 +553,53 @@ export default function HomeScreen() {
     })
   ).current;
 
-  // Diagnostica BIN: il tracciamento GPS è temporaneamente disattivato.
-  // Verrà riattivato dopo aver verificato la stabilità della Home.
+  // Richiede l'autorizzazione, acquisisce la posizione iniziale e segue gli aggiornamenti GPS.
   useEffect(() => {
-    console.warn('BIN_DIAG: Home completa montata, GPS disattivato temporaneamente');
-    setPermissionDenied(true);
+    let active = true;
+    let subscription: Location.LocationSubscription | null = null;
+
+    async function startLocationTracking() {
+      try {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (!active) return;
+
+        if (permission.status !== 'granted') {
+          setPermissionDenied(true);
+          return;
+        }
+
+        setPermissionDenied(false);
+
+        const current = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        if (!active) return;
+        setPosition(current.coords);
+
+        subscription = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            timeInterval: 5000,
+            distanceInterval: 10,
+          },
+          (location) => {
+            if (active) setPosition(location.coords);
+          }
+        );
+
+        if (!active) subscription.remove();
+      } catch (error) {
+        console.warn('BIN: impossibile inizializzare il GPS', error);
+        if (active) setPermissionDenied(true);
+      }
+    }
+
+    void startLocationTracking();
+
+    return () => {
+      active = false;
+      subscription?.remove();
+    };
   }, []);
 
   useEffect(() => {
