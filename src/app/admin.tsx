@@ -397,10 +397,6 @@ export default function BinAdminScreen() {
     }
   }
 
-  if (Platform.OS !== 'web') {
-    return <View style={styles.center}><Text style={styles.title}>BIN Admin</Text><Text style={styles.muted}>La dashboard amministrativa è disponibile solo sul web.</Text></View>;
-  }
-
   if (!supabase) {
     return <View style={styles.center}><Text style={styles.title}>BIN Admin</Text><Text style={styles.muted}>Configurazione Supabase non disponibile.</Text></View>;
   }
