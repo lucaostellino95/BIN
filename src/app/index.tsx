@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import {
   Alert,
   Animated,
@@ -426,6 +427,7 @@ function distanceLimitMeters(distance: string) {
 }
 
 export default function HomeScreen() {
+  const { moderatorPoint } = useLocalSearchParams<{ moderatorPoint?: string }>();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [myActivityModalOpen, setMyActivityModalOpen] = useState(false);
