@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import {
   Alert,
   Animated,
@@ -426,6 +427,7 @@ function distanceLimitMeters(distance: string) {
 }
 
 export default function HomeScreen() {
+  const { moderatorPoint } = useLocalSearchParams<{ moderatorPoint?: string }>();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [myActivityModalOpen, setMyActivityModalOpen] = useState(false);
@@ -465,6 +467,9 @@ export default function HomeScreen() {
   const [reportSuccessMessage, setReportSuccessMessage] = useState<string | null>(null);
   const [addPointStep, setAddPointStep] = useState<'closed' | 'location' | 'map' | 'method' | 'manual' | 'cameraInfo' | 'cameraResult'>('closed');
   const [customPoints, setCustomPoints] = useState<Array<DemoPoint & { latitude: number; longitude: number }>>([]);
+  const [savedPointsLoaded, setSavedPointsLoaded] = useState(false);
+  const [moderatorAccess, setModeratorAccess] = useState<'checking' | 'allowed' | 'denied' | null>(null);
+  const [moderatorPointHandled, setModeratorPointHandled] = useState<string | null>(null);
   const [savingPoint, setSavingPoint] = useState(false);
   const [newPointCategory, setNewPointCategory] = useState<string | null>(null);
   const [newPointSubcategory, setNewPointSubcategory] = useState<string | null>(null);
@@ -639,11 +644,15 @@ export default function HomeScreen() {
         }];
       });
 
-      if (isMounted) setCustomPoints(loadedPoints);
+      if (isMounted) {
+        setCustomPoints(loadedPoints);
+        setSavedPointsLoaded(true);
+      }
     }
 
     void loadSavedPoints().catch((error) => {
       console.warn('BIN: impossibile caricare i punti salvati', error);
+      if (isMounted) setSavedPointsLoaded(true);
     });
 
     return () => {
@@ -903,6 +912,51 @@ export default function HomeScreen() {
       });
   }
 
+
+  useEffect(() => {
+    const targetPointId = typeof moderatorPoint === 'string' ? moderatorPoint : null;
+    if (!targetPointId || !supabase) {
+      setModeratorAccess(null);
+      setModeratorPointHandled(null);
+      return;
+    }
+
+    let active = true;
+    setModeratorAccess('checking');
+    setModeratorPointHandled(null);
+
+    void supabase.auth.getUser().then(({ data, error }) => {
+      if (!active) return;
+      const role = data.user?.app_metadata?.bin_role;
+      if (error || (role !== 'admin' && role !== 'moderator')) {
+        setModeratorAccess('denied');
+        Alert.alert('Accesso riservato', 'Questa funzione è disponibile solo agli account BIN autorizzati come moderatori.');
+        return;
+      }
+      setModeratorAccess('allowed');
+    });
+
+    return () => { active = false; };
+  }, [moderatorPoint]);
+
+  useEffect(() => {
+    const targetPointId = typeof moderatorPoint === 'string' ? moderatorPoint : null;
+    if (!targetPointId || moderatorAccess !== 'allowed' || !savedPointsLoaded || moderatorPointHandled === targetPointId) return;
+
+    const target = customPoints.find((point) => point.id === targetPointId);
+    if (!target) {
+      setModeratorPointHandled(targetPointId);
+      Alert.alert('Punto non disponibile', 'Non riesco a trovare questo punto nella mappa BIN. Potrebbe essere stato archiviato o non essere accessibile.');
+      return;
+    }
+
+    setAppliedSubcategories(null);
+    setAppliedDistance('Tutti');
+    setSelectedSubcategories([]);
+    setSelectedDistance('Tutti');
+    setModeratorPointHandled(targetPointId);
+    openPointCard(target);
+  }, [moderatorPoint, moderatorAccess, savedPointsLoaded, moderatorPointHandled, customPoints]);
 
   function openPointCard(point: DemoPoint & { latitude: number; longitude: number }) {
     setSelectedPoint(point);
