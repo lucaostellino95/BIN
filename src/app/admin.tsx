@@ -441,12 +441,12 @@ export default function BinAdminScreen() {
         <Text style={styles.sectionTitle}>Contributi sui punti <Text style={styles.count}>({contributionItems.length})</Text></Text>
         {contributionItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun contributo in attesa.</Text> : null}
         {contributionItems.map((item) => (
-          <ModerationCard key={item.id} item={item} type="contribution" analysis={analyses[`contribution:${item.id}`]} analyzing={analyzing === `contribution:${item.id}`} moderating={moderating === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} onDecision={(decision) => moderate('contribution', item, decision)} />
+          <ModerationCard key={item.id} item={item} type="contribution" analysis={analyses[`contribution:${item.id}`] ?? item.ai_analysis?.analysis ?? undefined} analyzing={analyzing === `contribution:${item.id}`} moderating={moderating === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} onDecision={(decision) => moderate('contribution', item, decision)} />
         ))}
         <Text style={styles.sectionTitle}>Possibili duplicati <Text style={styles.count}>({duplicateItems.length})</Text></Text>
         {duplicateItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun duplicato da verificare.</Text> : null}
         {duplicateItems.map((item) => (
-          <ModerationCard key={item.id} item={item} type="duplicate_report" analysis={analyses[`duplicate_report:${item.id}`]} analyzing={analyzing === `duplicate_report:${item.id}`} moderating={moderating === `duplicate_report:${item.id}`} onAnalyze={() => analyze('duplicate_report', item)} onDecision={(decision) => moderate('duplicate_report', item, decision)} />
+          <ModerationCard key={item.id} item={item} type="duplicate_report" analysis={analyses[`duplicate_report:${item.id}`] ?? item.ai_analysis?.analysis ?? undefined} analyzing={analyzing === `duplicate_report:${item.id}`} moderating={moderating === `duplicate_report:${item.id}`} onAnalyze={() => analyze('duplicate_report', item)} onDecision={(decision) => moderate('duplicate_report', item, decision)} />
         ))}
         <Text style={styles.disclaimer}>BIN AI fornisce un parere, non prende decisioni automatiche. Ogni segnalazione resta in attesa della valutazione di un moderatore.</Text>
       </ScrollView>
