@@ -342,9 +342,15 @@ export default function BinAdminScreen() {
     <View style={styles.page}>
       <View style={styles.topBar}>
         <View><Text style={styles.brand}>BIN <Text style={styles.brandAdmin}>ADMIN</Text></Text><Text style={styles.topSubtitle}>Centro di moderazione</Text></View>
-        <View style={styles.accountArea}><Text style={styles.account}>{displayName}</Text><Pressable onPress={() => { setShowPasswordForm((value) => !value); setNotice(''); }}><Text style={styles.signOut}>Cambia password</Text></Pressable><Pressable onPress={signOut}><Text style={styles.signOut}>Esci</Text></Pressable></View>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.accountToolbar}>
+          <Text style={styles.account}>Account: {displayName}</Text>
+          <View style={styles.accountActions}>
+            <Pressable onPress={() => { setShowPasswordForm((value) => !value); setNotice(''); }} style={styles.accountAction}><Text style={styles.signOut}>Cambia password</Text></Pressable>
+            <Pressable onPress={signOut} style={styles.accountAction}><Text style={styles.signOut}>Esci</Text></Pressable>
+          </View>
+        </View>
         {showPasswordForm ? (
           <View style={styles.passwordCard}>
             <Text style={styles.sectionTitle}>Cambia password</Text>
@@ -446,7 +452,9 @@ const styles = StyleSheet.create({
   footer: { color: MUTED, fontSize: 12, marginTop: 20 },
   topBar: { backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: '#E6EAE4', paddingHorizontal: 24, paddingVertical: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16 },
   topSubtitle: { color: MUTED, fontSize: 12, marginTop: 3 },
-  accountArea: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  accountToolbar: { backgroundColor: WHITE, borderWidth: 1, borderColor: '#E4E9E2', borderRadius: 12, padding: 14, marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 },
+  accountActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16 },
+  accountAction: { paddingVertical: 6, paddingHorizontal: 4 },
   account: { color: MUTED, fontSize: 12 },
   signOut: { color: GREEN, fontWeight: '700', fontSize: 13 },
   content: { width: '100%', maxWidth: 980, alignSelf: 'center', padding: 24, paddingBottom: 60 },
