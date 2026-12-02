@@ -57,6 +57,9 @@ export default function BinAdminScreen() {
   const [authMode, setAuthMode] = useState<'password' | 'reset' | 'update' | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   const isModerator = user?.app_metadata?.bin_role === 'admin' || user?.app_metadata?.bin_role === 'moderator';
   const displayName = useMemo(() => user?.email ?? 'Account BIN', [user]);
@@ -216,6 +219,32 @@ export default function BinAdminScreen() {
     }
   }
 
+  async function updateAuthenticatedPassword() {
+    if (!supabase) return;
+    if (newPassword.length < 8) {
+      setNotice('La nuova password deve contenere almeno 8 caratteri.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setNotice('Le due password non coincidono.');
+      return;
+    }
+    setPasswordSaving(true);
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPasswordForm(false);
+      setNotice('Password aggiornata correttamente.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non riesco ad aggiornare la password.');
+    } finally {
+      setPasswordSaving(false);
+    }
+  }
+
   async function signOut() {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -313,9 +342,23 @@ export default function BinAdminScreen() {
     <View style={styles.page}>
       <View style={styles.topBar}>
         <View><Text style={styles.brand}>BIN <Text style={styles.brandAdmin}>ADMIN</Text></Text><Text style={styles.topSubtitle}>Centro di moderazione</Text></View>
-        <View style={styles.accountArea}><Text style={styles.account}>{displayName}</Text><Pressable onPress={signOut}><Text style={styles.signOut}>Esci</Text></Pressable></View>
+        <View style={styles.accountArea}><Text style={styles.account}>{displayName}</Text><Pressable onPress={() => { setShowPasswordForm((value) => !value); setNotice(''); }}><Text style={styles.signOut}>Cambia password</Text></Pressable><Pressable onPress={signOut}><Text style={styles.signOut}>Esci</Text></Pressable></View>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
+        {showPasswordForm ? (
+          <View style={styles.passwordCard}>
+            <Text style={styles.sectionTitle}>Cambia password</Text>
+            <Text style={styles.muted}>Scegli una nuova password di almeno 8 caratteri.</Text>
+            <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} placeholder="Nuova password" secureTextEntry autoCapitalize="none" />
+            <TextInput style={styles.input} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Conferma nuova password" secureTextEntry autoCapitalize="none" />
+            <View style={styles.passwordActions}>
+              <Pressable style={styles.refreshButton} onPress={() => { setShowPasswordForm(false); setNewPassword(''); setConfirmPassword(''); }}><Text style={styles.refreshText}>Annulla</Text></Pressable>
+              <Pressable style={styles.aiButton} onPress={updateAuthenticatedPassword} disabled={passwordSaving}>
+                {passwordSaving ? <ActivityIndicator color={WHITE} /> : <Text style={styles.aiButtonText}>Salva password</Text>}
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         <View style={styles.headingRow}>
           <View style={{ flex: 1 }}><Text style={styles.pageTitle}>Panoramica</Text><Text style={styles.muted}>Le segnalazioni della community, con il supporto di BIN AI.</Text></View>
           <Pressable style={styles.refreshButton} onPress={refreshQueue} disabled={loading}><Text style={styles.refreshText}>{loading ? 'Aggiorno…' : 'Aggiorna'}</Text></Pressable>
@@ -389,6 +432,8 @@ const styles = StyleSheet.create({
   brand: { color: GREEN, fontSize: 23, fontWeight: '900', letterSpacing: 1.1 },
   brandAdmin: { color: MUTED, fontSize: 13, letterSpacing: 2 },
   subtitle: { color: MUTED, fontSize: 14, marginTop: 7, marginBottom: 24, textAlign: 'center' },
+  passwordCard: { backgroundColor: WHITE, borderRadius: 15, borderWidth: 1, borderColor: '#E4E9E2', padding: 18, marginBottom: 20, gap: 10 },
+  passwordActions: { flexDirection: 'row', alignItems: 'center', gap: 10, justifyContent: 'flex-end' },
   loginCard: { width: '100%', maxWidth: 430, backgroundColor: WHITE, borderRadius: 20, padding: 24, gap: 13, borderWidth: 1, borderColor: '#E4E9E2' },
   title: { color: INK, fontSize: 25, fontWeight: '800', textAlign: 'center' },
   muted: { color: MUTED, fontSize: 14, lineHeight: 21 },
