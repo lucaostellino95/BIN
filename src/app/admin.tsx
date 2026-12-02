@@ -86,7 +86,10 @@ export default function BinAdminScreen() {
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [moderating, setModerating] = useState<string | null>(null);
 
-  const isModerator = user?.app_metadata?.bin_role === 'admin' || user?.app_metadata?.bin_role === 'moderator';
+  const userRole = user?.app_metadata?.bin_role;
+  const isAdmin = userRole === 'admin';
+  const isModerator = isAdmin || userRole === 'moderator';
+  const areaLabel = isAdmin ? 'ADMIN' : 'MODERAZIONE';
   const displayName = useMemo(() => user?.email ?? 'Account BIN', [user]);
 
   useEffect(() => {
@@ -424,11 +427,11 @@ export default function BinAdminScreen() {
   return (
     <View style={styles.page}>
       <View style={styles.topBar}>
-        <View><Text style={styles.brand}>BIN <Text style={styles.brandAdmin}>ADMIN</Text></Text><Text style={styles.topSubtitle}>Centro di moderazione</Text></View>
+        <View><Text style={styles.brand}>BIN <Text style={styles.brandAdmin}>{areaLabel}</Text></Text><Text style={styles.topSubtitle}>{isAdmin ? "Amministrazione e moderazione" : "Centro di moderazione"}</Text></View>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.accountToolbar}>
-          <Text style={styles.account}>Account: {displayName}</Text>
+          <Text style={styles.account}>Account: {displayName} · {isAdmin ? "Amministratore" : "Moderatore"}</Text>
           <View style={styles.accountActions}>
             <Pressable onPress={() => { setShowPasswordForm((value) => !value); setNotice(''); }} style={styles.accountAction}><Text style={styles.signOut}>Cambia password</Text></Pressable>
             <Pressable onPress={signOut} style={styles.accountAction}><Text style={styles.signOut}>Esci</Text></Pressable>
