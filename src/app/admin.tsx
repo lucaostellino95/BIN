@@ -364,7 +364,10 @@ export default function BinAdminScreen() {
           <View style={styles.passwordCard}>
             <Text style={styles.sectionTitle}>Cambia password</Text>
             <Text style={styles.muted}>Scegli una nuova password di almeno 8 caratteri.</Text>
-            <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} placeholder="Nuova password" secureTextEntry autoCapitalize="none" />
+            <View style={styles.passwordInputRow}>
+              <TextInput style={[styles.input, styles.passwordInput]} value={newPassword} onChangeText={setNewPassword} placeholder="Nuova password" secureTextEntry={!showNewPassword} autoCapitalize="none" />
+              <Pressable style={styles.eyeButton} onPress={() => setShowNewPassword((value) => !value)} accessibilityRole="button" accessibilityLabel={showNewPassword ? 'Nascondi password' : 'Mostra password'}><Text style={styles.eyeText}>{showNewPassword ? '🙈' : '👁️'}</Text></Pressable>
+            </View>
             <View style={styles.passwordInputRow}>
               <TextInput style={[styles.input, styles.passwordInput]} value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Conferma nuova password" secureTextEntry={!showConfirmPassword} autoCapitalize="none" />
               <Pressable style={styles.eyeButton} onPress={() => setShowConfirmPassword((value) => !value)} accessibilityRole="button" accessibilityLabel={showConfirmPassword ? 'Nascondi conferma password' : 'Mostra conferma password'}><Text style={styles.eyeText}>{showConfirmPassword ? '🙈' : '👁️'}</Text></Pressable>
