@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Alert,
   Animated,
@@ -428,6 +428,7 @@ function distanceLimitMeters(distance: string) {
 
 export default function HomeScreen() {
   const { moderatorPoint } = useLocalSearchParams<{ moderatorPoint?: string }>();
+  const router = useRouter();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [myActivityModalOpen, setMyActivityModalOpen] = useState(false);
@@ -586,6 +587,37 @@ export default function HomeScreen() {
       subscription?.remove();
     };
   }, []);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+
+    let active = true;
+    const redirectStaffAccount = async () => {
+      const { data, error } = await client.auth.getSession();
+      if (!active || error || moderatorPoint) return;
+      const role = data.session?.user?.app_metadata?.bin_role;
+      if (role === 'admin' || role === 'moderator') {
+        router.replace('/admin');
+      }
+    };
+    void redirectStaffAccount();
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      if (!active || moderatorPoint) return;
+      const role = session?.user?.app_metadata?.bin_role;
+      if (role === 'admin' || role === 'moderator') {
+        setTimeout(() => {
+          if (active) router.replace('/admin');
+        }, 0);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [moderatorPoint, router]);
 
   useEffect(() => {
     const client = supabase;
