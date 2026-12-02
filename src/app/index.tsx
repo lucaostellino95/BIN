@@ -427,6 +427,17 @@ function distanceLimitMeters(distance: string) {
 }
 
 export default function HomeScreen() {
+  const binRenderCountRef = useRef(0);
+  binRenderCountRef.current += 1;
+  if (binRenderCountRef.current === 1 || binRenderCountRef.current % 50 === 0) {
+    console.log('BIN_DIAG: render HomeScreen', binRenderCountRef.current);
+  }
+
+  useEffect(() => {
+    console.log('BIN_DIAG: MOUNT HomeScreen');
+    return () => console.log('BIN_DIAG: UNMOUNT HomeScreen');
+  }, []);
+
   const { moderatorPoint } = useLocalSearchParams<{ moderatorPoint?: string }>();
   const router = useRouter();
   const [accountModalOpen, setAccountModalOpen] = useState(false);
@@ -559,6 +570,7 @@ export default function HomeScreen() {
     let subscription: Location.LocationSubscription | null = null;
 
     async function startTracking() {
+      console.log('BIN_DIAG: avvio localizzazione HomeScreen');
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
 
