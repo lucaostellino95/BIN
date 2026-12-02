@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -11,6 +12,7 @@ import {
 } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { useRouter } from 'expo-router';
 
 type Analysis = {
   recommendation: 'accept' | 'reject' | 'needs_changes' | 'flagged';
@@ -65,6 +67,7 @@ const PAPER = '#F5F6F1';
 const WHITE = '#FFFFFF';
 
 export default function BinAdminScreen() {
+  const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -96,37 +99,36 @@ export default function BinAdminScreen() {
   const displayName = useMemo(() => user?.email ?? 'Account BIN', [user]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || !supabase) {
+    if (!supabase) {
       setAuthLoading(false);
       return;
     }
-
     let alive = true;
     const finishAuth = async () => {
       try {
-        const url = new URL(window.location.href);
-        const code = url.searchParams.get('code');
-        const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
-        const accessToken = hashParams.get('access_token');
-        const refreshToken = hashParams.get('refresh_token');
-        const recoveryFromUrl = url.searchParams.get('recovery') === '1'
-          || hashParams.get('type') === 'recovery';
-
-        if (recoveryFromUrl && alive) setRecoveryMode(true);
-
-        if (code) {
-          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) throw error;
-          if (alive && data.session) setSession(data.session);
-          window.history.replaceState({}, document.title, '/admin?recovery=1');
-        } else if (accessToken && refreshToken) {
-          const { data, error } = await supabase.auth.setSession({
-            access_token: accessToken,
-            refresh_token: refreshToken,
-          });
-          if (error) throw error;
-          if (alive && data.session) setSession(data.session);
-          window.history.replaceState({}, document.title, '/admin?recovery=1');
+        if (Platform.OS === 'web') {
+          const url = new URL(window.location.href);
+          const code = url.searchParams.get('code');
+          const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+          const accessToken = hashParams.get('access_token');
+          const refreshToken = hashParams.get('refresh_token');
+          const recoveryFromUrl = url.searchParams.get('recovery') === '1' || hashParams.get('type') === 'recovery';
+          if (recoveryFromUrl && alive) setRecoveryMode(true);
+          if (code) {
+            const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+            if (error) throw error;
+            if (alive && data.session) setSession(data.session);
+            window.history.replaceState({}, document.title, '/admin?recovery=1');
+          } else if (accessToken && refreshToken) {
+            const { data, error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+            if (error) throw error;
+            if (alive && data.session) setSession(data.session);
+            window.history.replaceState({}, document.title, '/admin?recovery=1');
+          } else {
+            const { data, error } = await supabase.auth.getSession();
+            if (error) throw error;
+            if (alive) setSession(data.session);
+          }
         } else {
           const { data, error } = await supabase.auth.getSession();
           if (error) throw error;
@@ -139,7 +141,6 @@ export default function BinAdminScreen() {
       }
     };
     void finishAuth();
-
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (alive) setSession(nextSession);
     });
@@ -265,7 +266,7 @@ export default function BinAdminScreen() {
     setNotice('');
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/admin?recovery=1`,
+        redirectTo: Platform.OS === 'web' ? `${window.location.origin}/admin?recovery=1` : undefined,
       });
       if (error) throw error;
       setNotice('Email di recupero inviata. Controlla la posta e anche lo spam.');
@@ -338,7 +339,13 @@ export default function BinAdminScreen() {
       : (isAccepting
         ? 'Confermi che la segnalazione di possibile duplicato è fondata? I punti NON verranno uniti o eliminati automaticamente.'
         : 'Confermi di rifiutare questa segnalazione di duplicato?');
-    if (!window.confirm(prompt)) return;
+    const confirmed = Platform.OS === 'web'
+      ? window.confirm(prompt)
+      : await new Promise<boolean>((resolve) => Alert.alert('Conferma decisione', prompt, [
+          { text: 'Annulla', style: 'cancel', onPress: () => resolve(false) },
+          { text: isAccepting ? 'Approva' : 'Rifiuta', style: isAccepting ? 'default' : 'destructive', onPress: () => resolve(true) },
+        ]));
+    if (!confirmed) return;
 
     setModerating(actionKey);
     setNotice('');
@@ -359,14 +366,13 @@ export default function BinAdminScreen() {
 
   function openPointInBin(pointId: string) {
     if (!pointId) return;
-    const deepLink = `bin:///?moderatorPoint=${encodeURIComponent(pointId)}`;
-    setNotice('Sto aprendo BIN sulla mappa. Se non succede nulla, verifica che l’app sia installata sul dispositivo.');
-    window.location.href = deepLink;
+    router.push({ pathname: '/', params: { moderatorPoint: pointId } });
   }
 
   async function signOut() {
     if (!supabase) return;
     await supabase.auth.signOut();
+    router.replace('/');
     setAnalyses({});
     setQueue(null);
     setNotice('');
