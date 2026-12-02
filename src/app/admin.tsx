@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createElement, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -28,8 +28,18 @@ type Analysis = {
   requiresHumanDecision: true;
 };
 
+type MapPoint = {
+  point_id: string;
+  title: string | null;
+  latitude: number;
+  longitude: number;
+  is_target: boolean;
+};
+
 type QueueItem = {
   id: string;
+  point_id: string;
+  nearby_points?: MapPoint[];
   created_at: string;
   reporter: string;
   point?: { title?: string | null; description?: string | null } | null;
@@ -401,6 +411,7 @@ export default function BinAdminScreen() {
   }
 
   const contributionItems = queue?.contributions ?? [];
+  const contributionGroups = groupContributions(contributionItems);
   const duplicateItems = queue?.duplicates ?? [];
 
   return (
@@ -443,10 +454,22 @@ export default function BinAdminScreen() {
         <View style={styles.statCard}><Text style={styles.statNumber}>{queue?.totals.pending ?? '—'}</Text><Text style={styles.statLabel}>Segnalazioni in attesa</Text></View>
         {notice ? <Text style={styles.error}>{notice}</Text> : null}
         {loading && !queue ? <View style={styles.loadingRow}><ActivityIndicator color={GREEN} /><Text style={styles.muted}>Caricamento segnalazioni…</Text></View> : null}
-        <Text style={styles.sectionTitle}>Contributi sui punti <Text style={styles.count}>({contributionItems.length})</Text></Text>
+        <Text style={styles.sectionTitle}>Contributi sui punti <Text style={styles.count}>({contributionGroups.length} punti · {contributionItems.length} segnalazioni)</Text></Text>
         {contributionItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun contributo in attesa.</Text> : null}
-        {contributionItems.map((item) => (
-          <ModerationCard key={item.id} item={item} type="contribution" analysis={analyses[`contribution:${item.id}`] ?? item.ai_analysis?.analysis ?? undefined} analyzing={analyzing === `contribution:${item.id}`} moderating={moderating === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} onDecision={(decision) => moderate('contribution', item, decision)} />
+        {contributionGroups.map((group) => (
+          <View key={group.pointId} style={styles.pointGroupCard}>
+            <View style={styles.pointGroupHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>{group.items[0]?.point?.title || 'Punto senza titolo'}</Text>
+                <Text style={styles.cardText}>{group.items.length} {group.items.length === 1 ? 'segnalazione in attesa' : 'segnalazioni in attesa'} · stesso punto BIN</Text>
+              </View>
+              <View style={styles.groupCount}><Text style={styles.groupCountText}>{group.items.length}</Text></View>
+            </View>
+            <MapPreview points={group.items[0]?.nearby_points ?? []} />
+            {group.items.map((item) => (
+              <ModerationCard key={item.id} item={item} type="contribution" grouped analysis={analyses[`contribution:${item.id}`] ?? item.ai_analysis?.analysis ?? undefined} analyzing={analyzing === `contribution:${item.id}`} moderating={moderating === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} onDecision={(decision) => moderate('contribution', item, decision)} />
+            ))}
+          </View>
         ))}
         <Text style={styles.sectionTitle}>Possibili duplicati <Text style={styles.count}>({duplicateItems.length})</Text></Text>
         {duplicateItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun duplicato da verificare.</Text> : null}
@@ -459,7 +482,36 @@ export default function BinAdminScreen() {
   );
 }
 
-function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze, onDecision }: {
+function groupContributions(items: QueueItem[]) {
+  const groups = new Map<string, QueueItem[]>();
+  for (const item of items) {
+    const group = groups.get(item.point_id) ?? [];
+    group.push(item);
+    groups.set(item.point_id, group);
+  }
+  return [...groups.entries()].map(([pointId, groupedItems]) => ({
+    pointId,
+    items: groupedItems.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+  })).sort((a, b) => new Date(b.items[0]?.created_at ?? 0).getTime() - new Date(a.items[0]?.created_at ?? 0).getTime());
+}
+
+function MapPreview({ points }: { points: MapPoint[] }) {
+  const validPoints = points.filter((point) => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+  const target = validPoints.find((point) => point.is_target);
+  if (!target) {
+    return <View style={styles.mapUnavailable}><Text style={styles.cardText}>Posizione geografica non disponibile per questo punto.</Text></View>;
+  }
+  const safePoints = JSON.stringify(validPoints).replace(/</g, '\\u003c');
+  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;margin:0} .leaflet-container{font:13px Arial}</style></head><body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>const pts=${safePoints};const target=pts.find(p=>p.is_target);const map=L.map('map').setView([target.latitude,target.longitude],18);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap'}).addTo(map);pts.forEach(p=>{const marker=L.circleMarker([p.latitude,p.longitude],{radius:p.is_target?10:7,color:p.is_target?'#ffffff':'#ffffff',weight:2,fillColor:p.is_target?'#204B3A':'#2586C7',fillOpacity:1}).addTo(map);marker.bindPopup((p.is_target?'PUNTO SEGNALATO · ':'Altro punto BIN · ')+(p.title||'Punto senza titolo'));if(p.is_target)marker.openPopup();});</script></body></html>`;
+  const mapUrl = `https://www.openstreetmap.org/?mlat=${target.latitude}&mlon=${target.longitude}#map=18/${target.latitude}/${target.longitude}`;
+  return <View style={styles.mapPreviewWrap}>
+    {createElement('iframe' as any, { title: 'Mappa dei punti BIN nelle vicinanze', srcDoc: html, style: { width: '100%', height: 245, border: 0, borderRadius: 10 }, loading: 'lazy' })}
+    <Pressable onPress={() => window.open(mapUrl, '_blank', 'noopener,noreferrer')} style={styles.mapExternalLink}><Text style={styles.mapExternalText}>Apri mappa più grande ↗</Text></Pressable>
+    <Text style={styles.mapLegend}>Punto segnalato: verde · Altri punti BIN vicini: blu</Text>
+  </View>;
+}
+
+function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze, onDecision, grouped = false }: {
   item: QueueItem;
   type: 'contribution' | 'duplicate_report';
   analysis?: Analysis;
@@ -467,6 +519,7 @@ function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze
   moderating: boolean;
   onAnalyze: () => void;
   onDecision: (decision: 'accepted' | 'rejected') => void;
+  grouped?: boolean;
 }) {
   const message = typeof item.details?.message === 'string' ? item.details.message : '';
   const reportType = typeof item.details?.report_type === 'string' ? item.details.report_type : item.contribution_type;
@@ -474,7 +527,7 @@ function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze
     : analysis?.recommendation === 'reject' ? 'Contraria'
     : analysis?.recommendation === 'flagged' ? 'Attenzione richiesta' : 'Servono dettagli';
   return (
-    <View style={styles.reportCard}>
+    <View style={[styles.reportCard, grouped && styles.reportCardGrouped]}>
       <View style={styles.cardTop}><Text style={styles.reportKind}>{type === 'contribution' ? 'CONTRIBUTO' : 'DUPLICATO'}</Text><Text style={styles.date}>{new Date(item.created_at).toLocaleDateString('it-IT')}</Text></View>
       <Text style={styles.cardTitle}>{item.point?.title || 'Punto senza titolo'}</Text>
       {type === 'duplicate_report' ? <Text style={styles.cardText}>Possibile duplicato di: {item.suspected_duplicate?.title || 'Punto non disponibile'}</Text> : null}
@@ -567,7 +620,17 @@ const styles = StyleSheet.create({
   sectionTitle: { color: INK, fontSize: 19, fontWeight: '800', marginBottom: 12, marginTop: 8 },
   count: { color: MUTED, fontSize: 15, fontWeight: '500' },
   empty: { color: MUTED, backgroundColor: WHITE, borderRadius: 12, padding: 17, marginBottom: 22, overflow: 'hidden' },
+  pointGroupCard: { backgroundColor: WHITE, borderRadius: 16, borderWidth: 1, borderColor: '#DDE6DC', padding: 14, marginBottom: 16, gap: 10 },
+  pointGroupHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  groupCount: { minWidth: 34, height: 34, borderRadius: 12, backgroundColor: '#EAF1EA', alignItems: 'center', justifyContent: 'center' },
+  groupCountText: { color: GREEN, fontSize: 15, fontWeight: '900' },
+  mapPreviewWrap: { overflow: 'hidden', borderRadius: 10, borderWidth: 1, borderColor: '#E1E8E0', backgroundColor: '#F7F9F6' },
+  mapUnavailable: { borderRadius: 10, padding: 12, backgroundColor: '#F5F6F1' },
+  mapExternalLink: { paddingHorizontal: 11, paddingTop: 8, paddingBottom: 3, alignSelf: 'flex-start' },
+  mapExternalText: { color: GREEN, fontSize: 12, fontWeight: '800' },
+  mapLegend: { color: MUTED, fontSize: 10, paddingHorizontal: 11, paddingBottom: 9 },
   reportCard: { backgroundColor: WHITE, borderRadius: 15, borderWidth: 1, borderColor: '#E4E9E2', padding: 17, marginBottom: 12, gap: 8 },
+  reportCardGrouped: { backgroundColor: '#FBFCFA', borderColor: '#E7ECE6', marginBottom: 0 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   reportKind: { color: GREEN, fontSize: 10, fontWeight: '900', letterSpacing: 1.1 },
   date: { color: MUTED, fontSize: 11 },
