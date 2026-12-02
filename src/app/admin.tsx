@@ -63,6 +63,7 @@ export default function BinAdminScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
+  const [moderating, setModerating] = useState<string | null>(null);
 
   const isModerator = user?.app_metadata?.bin_role === 'admin' || user?.app_metadata?.bin_role === 'moderator';
   const displayName = useMemo(() => user?.email ?? 'Account BIN', [user]);
@@ -248,6 +249,38 @@ export default function BinAdminScreen() {
     }
   }
 
+  async function moderate(entityType: 'contribution' | 'duplicate_report', item: QueueItem, decision: 'accepted' | 'rejected') {
+    if (!supabase) return;
+    const actionKey = `${entityType}:${item.id}`;
+    const isAccepting = decision === 'accepted';
+    const prompt = entityType === 'contribution'
+      ? (isAccepting
+        ? (item.details?.report_type === 'È assente'
+          ? 'Confermi di approvare questa segnalazione di assenza? La segnalazione verrà registrata, ma il punto NON sarà eliminato né modificato automaticamente.'
+          : 'Confermi di approvare questo contributo? Le eventuali modifiche proposte verranno applicate al punto.')
+        : 'Confermi di rifiutare questo contributo?')
+      : (isAccepting
+        ? 'Confermi che la segnalazione di possibile duplicato è fondata? I punti NON verranno uniti o eliminati automaticamente.'
+        : 'Confermi di rifiutare questa segnalazione di duplicato?');
+    if (!window.confirm(prompt)) return;
+
+    setModerating(actionKey);
+    setNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('bin-admin', {
+        body: { action: 'moderate', entityType, entityId: item.id, decision },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      await refreshQueue();
+      setNotice(isAccepting ? 'Segnalazione approvata correttamente.' : 'Segnalazione rifiutata correttamente.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non riesco a registrare la decisione.');
+    } finally {
+      setModerating(null);
+    }
+  }
+
   async function signOut() {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -390,12 +423,12 @@ export default function BinAdminScreen() {
         <Text style={styles.sectionTitle}>Contributi sui punti <Text style={styles.count}>({contributionItems.length})</Text></Text>
         {contributionItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun contributo in attesa.</Text> : null}
         {contributionItems.map((item) => (
-          <ModerationCard key={item.id} item={item} type="contribution" analysis={analyses[`contribution:${item.id}`]} analyzing={analyzing === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} />
+          <ModerationCard key={item.id} item={item} type="contribution" analysis={analyses[`contribution:${item.id}`]} analyzing={analyzing === `contribution:${item.id}`} moderating={moderating === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} onDecision={(decision) => moderate('contribution', item, decision)} />
         ))}
         <Text style={styles.sectionTitle}>Possibili duplicati <Text style={styles.count}>({duplicateItems.length})</Text></Text>
         {duplicateItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun duplicato da verificare.</Text> : null}
         {duplicateItems.map((item) => (
-          <ModerationCard key={item.id} item={item} type="duplicate_report" analysis={analyses[`duplicate_report:${item.id}`]} analyzing={analyzing === `duplicate_report:${item.id}`} onAnalyze={() => analyze('duplicate_report', item)} />
+          <ModerationCard key={item.id} item={item} type="duplicate_report" analysis={analyses[`duplicate_report:${item.id}`]} analyzing={analyzing === `duplicate_report:${item.id}`} moderating={moderating === `duplicate_report:${item.id}`} onAnalyze={() => analyze('duplicate_report', item)} onDecision={(decision) => moderate('duplicate_report', item, decision)} />
         ))}
         <Text style={styles.disclaimer}>BIN AI fornisce un parere, non prende decisioni automatiche. Ogni segnalazione resta in attesa della valutazione di un moderatore.</Text>
       </ScrollView>
@@ -403,12 +436,14 @@ export default function BinAdminScreen() {
   );
 }
 
-function ModerationCard({ item, type, analysis, analyzing, onAnalyze }: {
+function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze, onDecision }: {
   item: QueueItem;
   type: 'contribution' | 'duplicate_report';
   analysis?: Analysis;
   analyzing: boolean;
+  moderating: boolean;
   onAnalyze: () => void;
+  onDecision: (decision: 'accepted' | 'rejected') => void;
 }) {
   const message = typeof item.details?.message === 'string' ? item.details.message : '';
   const reportType = typeof item.details?.report_type === 'string' ? item.details.report_type : item.contribution_type;
@@ -429,6 +464,14 @@ function ModerationCard({ item, type, analysis, analyzing, onAnalyze }: {
       <Pressable style={styles.aiButton} onPress={onAnalyze} disabled={analyzing}>
         {analyzing ? <ActivityIndicator color={WHITE} /> : <Text style={styles.aiButtonText}>Analizza con BIN AI</Text>}
       </Pressable>
+      <View style={styles.decisionActions}>
+        <Pressable style={[styles.decisionButton, styles.rejectButton]} onPress={() => onDecision('rejected')} disabled={moderating}>
+          <Text style={styles.rejectButtonText}>{moderating ? 'Salvo…' : 'Rifiuta'}</Text>
+        </Pressable>
+        <Pressable style={[styles.decisionButton, styles.acceptButton]} onPress={() => onDecision('accepted')} disabled={moderating}>
+          <Text style={styles.acceptButtonText}>{moderating ? 'Salvo…' : 'Approva'}</Text>
+        </Pressable>
+      </View>
       {analysis ? (
         <View style={styles.analysisBox}>
           <View style={styles.analysisHeader}><Text style={styles.analysisTitle}>Valutazione BIN AI</Text><Text style={styles.confidence}>{Math.round(analysis.confidence * 100)}% · {analysis.severity === 'high' ? 'Priorità alta' : analysis.severity === 'medium' ? 'Priorità media' : 'Priorità bassa'}</Text></View>
@@ -496,6 +539,12 @@ const styles = StyleSheet.create({
   message: { color: INK, fontSize: 14, lineHeight: 21, backgroundColor: PAPER, borderRadius: 10, padding: 12, overflow: 'hidden' },
   aiButton: { alignSelf: 'flex-start', backgroundColor: GREEN, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 15, minHeight: 42, justifyContent: 'center' },
   aiButtonText: { color: WHITE, fontWeight: '700', fontSize: 13 },
+  decisionActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 9, marginTop: 4 },
+  decisionButton: { borderRadius: 10, paddingVertical: 11, paddingHorizontal: 17, minHeight: 42, alignItems: 'center', justifyContent: 'center' },
+  rejectButton: { backgroundColor: '#F8ECEA', borderWidth: 1, borderColor: '#E8C8C3' },
+  rejectButtonText: { color: '#A23A32', fontWeight: '800', fontSize: 13 },
+  acceptButton: { backgroundColor: GREEN },
+  acceptButtonText: { color: WHITE, fontWeight: '800', fontSize: 13 },
   analysisBox: { backgroundColor: '#F1F5F0', borderRadius: 12, padding: 14, gap: 7, marginTop: 4 },
   analysisHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   analysisTitle: { color: GREEN, fontWeight: '800', fontSize: 14 },
