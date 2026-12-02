@@ -558,30 +558,36 @@ export default function HomeScreen() {
     let subscription: Location.LocationSubscription | null = null;
 
     async function startTracking() {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
 
-      if (status !== 'granted') {
-        setPermissionDenied(true);
-        return;
-      }
+        if (status !== 'granted') {
+          setPermissionDenied(true);
+          return;
+        }
 
-      const current = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
-
-      setPosition(current.coords);
-
-      subscription = await Location.watchPositionAsync(
-        {
+        const current = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.High,
-          distanceInterval: 5,
-          timeInterval: 3000,
-        },
-        (location) => setPosition(location.coords)
-      );
+        });
+
+        setPosition(current.coords);
+        setPermissionDenied(false);
+
+        subscription = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.High,
+            distanceInterval: 5,
+            timeInterval: 3000,
+          },
+          (location) => setPosition(location.coords)
+        );
+      } catch (error) {
+        console.warn('BIN: impossibile ottenere la posizione iniziale', error);
+        setPermissionDenied(true);
+      }
     }
 
-    startTracking();
+    void startTracking();
 
     return () => {
       subscription?.remove();
