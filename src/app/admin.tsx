@@ -18,6 +18,11 @@ type Analysis = {
   severity: 'low' | 'medium' | 'high';
   summary: string;
   reason: string;
+  history_assessment: {
+    category: 'recurring_problem' | 'already_resolved' | 'possible_contradiction' | 'no_useful_history';
+    explanation: string;
+    evidence: string[];
+  };
   missing_information: string[];
   flags: string[];
   requiresHumanDecision: true;
@@ -498,6 +503,17 @@ function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze
           <Text style={styles.recommendation}>{recommendation}</Text>
           <Text style={styles.cardText}>{analysis.summary}</Text>
           {analysis.reason ? <Text style={styles.cardText}>{analysis.reason}</Text> : null}
+          <View style={styles.historyBox}>
+            <Text style={styles.historyTitle}>Storico del punto</Text>
+            <Text style={styles.historyCategory}>
+              {analysis.history_assessment?.category === 'recurring_problem' ? 'Problema ricorrente'
+                : analysis.history_assessment?.category === 'already_resolved' ? 'Già risolto'
+                : analysis.history_assessment?.category === 'possible_contradiction' ? 'Possibile contraddizione'
+                : 'Nessuno storico utile'}
+            </Text>
+            <Text style={styles.cardText}>{analysis.history_assessment?.explanation || 'Nessuna valutazione dello storico disponibile.'}</Text>
+            {analysis.history_assessment?.evidence?.length ? <Text style={styles.cardText}>Elementi considerati: {analysis.history_assessment.evidence.join(' · ')}</Text> : null}
+          </View>
           {analysis.missing_information.length ? <Text style={styles.cardText}>Da chiarire: {analysis.missing_information.join(' · ')}</Text> : null}
           {analysis.flags.length ? <Text style={styles.error}>Attenzioni: {analysis.flags.join(' · ')}</Text> : null}
           <Text style={styles.humanReview}>Decisione sempre affidata a un moderatore.</Text>
@@ -566,6 +582,9 @@ const styles = StyleSheet.create({
   acceptButton: { backgroundColor: GREEN },
   acceptButtonText: { color: WHITE, fontWeight: '800', fontSize: 13 },
   analysisBox: { backgroundColor: '#F1F5F0', borderRadius: 12, padding: 14, gap: 7, marginTop: 4 },
+  historyBox: { backgroundColor: WHITE, borderWidth: 1, borderColor: '#DDE7DD', borderRadius: 10, padding: 11, gap: 5, marginTop: 4 },
+  historyTitle: { color: GREEN, fontWeight: '800', fontSize: 12 },
+  historyCategory: { color: INK, fontWeight: '800', fontSize: 14 },
   analysisHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   analysisTitle: { color: GREEN, fontWeight: '800', fontSize: 14 },
   confidence: { color: MUTED, fontSize: 11 },
