@@ -54,7 +54,9 @@ export default function BinAdminScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [notice, setNotice] = useState('');
-  const [authMode, setAuthMode] = useState<'google' | 'password' | null>(null);
+  const [authMode, setAuthMode] = useState<'password' | 'reset' | 'update' | null>(null);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
 
   const isModerator = user?.app_metadata?.bin_role === 'admin' || user?.app_metadata?.bin_role === 'moderator';
   const displayName = useMemo(() => user?.email ?? 'Account BIN', [user]);
@@ -70,6 +72,7 @@ export default function BinAdminScreen() {
       try {
         const url = new URL(window.location.href);
         const code = url.searchParams.get('code');
+        if (url.searchParams.get('recovery') === '1') setRecoveryMode(true);
         if (code) {
           const { data, error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) throw error;
@@ -136,23 +139,6 @@ export default function BinAdminScreen() {
     }
   }
 
-  async function signInWithGoogle() {
-    if (!supabase) return;
-    setAuthMode('google');
-    setNotice('');
-    try {
-      const redirectTo = `${window.location.origin}/admin`;
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo },
-      });
-      if (error) throw error;
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Accesso Google non riuscito.');
-      setAuthMode(null);
-    }
-  }
-
   async function signInWithPassword() {
     if (!supabase) return;
     if (!email.trim() || !password) {
@@ -166,6 +152,50 @@ export default function BinAdminScreen() {
       if (error) throw error;
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Accesso non riuscito.');
+    } finally {
+      setAuthMode(null);
+    }
+  }
+
+  async function sendPasswordReset() {
+    if (!supabase) return;
+    if (!email.trim()) {
+      setNotice('Inserisci prima il tuo indirizzo email.');
+      return;
+    }
+    setAuthMode('reset');
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/admin?recovery=1`,
+      });
+      if (error) throw error;
+      setNotice('Email di recupero inviata. Controlla la posta e anche lo spam.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non riesco a inviare l’email di recupero.');
+    } finally {
+      setAuthMode(null);
+    }
+  }
+
+  async function updateRecoveredPassword() {
+    if (!supabase) return;
+    if (newPassword.length < 8) {
+      setNotice('La nuova password deve contenere almeno 8 caratteri.');
+      return;
+    }
+    setAuthMode('update');
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setRecoveryMode(false);
+      setNewPassword('');
+      setPassword('');
+      setNotice('Password aggiornata. Ora puoi entrare in BIN Admin.');
+      await supabase.auth.signOut();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non riesco ad aggiornare la password.');
     } finally {
       setAuthMode(null);
     }
@@ -210,6 +240,22 @@ export default function BinAdminScreen() {
     return <View style={styles.center}><ActivityIndicator color={GREEN} /><Text style={styles.muted}>Verifica accesso…</Text></View>;
   }
 
+  if (recoveryMode) {
+    return (
+      <View style={styles.loginPage}>
+        <View style={styles.loginCard}>
+          <Text style={styles.title}>Scegli una nuova password</Text>
+          <Text style={styles.muted}>Inserisci una password di almeno 8 caratteri per il tuo account BIN.</Text>
+          <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} placeholder="Nuova password" secureTextEntry />
+          <Pressable style={styles.secondaryButton} onPress={updateRecoveredPassword} disabled={authMode !== null}>
+            {authMode === 'update' ? <ActivityIndicator color={GREEN} /> : <Text style={styles.secondaryButtonText}>Salva nuova password</Text>}
+          </Pressable>
+          {notice ? <Text style={styles.error}>{notice}</Text> : null}
+        </View>
+      </View>
+    );
+  }
+
   if (!session) {
     return (
       <ScrollView contentContainerStyle={styles.loginPage}>
@@ -219,12 +265,11 @@ export default function BinAdminScreen() {
         <View style={styles.loginCard}>
           <Text style={styles.title}>Accedi</Text>
           <Text style={styles.muted}>Usa lo stesso account con cui gestisci BIN.</Text>
-          <Pressable style={styles.googleButton} onPress={signInWithGoogle} disabled={authMode !== null}>
-            {authMode === 'google' ? <ActivityIndicator color={WHITE} /> : <Text style={styles.googleButtonText}>Continua con Google</Text>}
-          </Pressable>
-          <Text style={styles.separator}>oppure accedi con email</Text>
           <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" keyboardType="email-address" />
           <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry />
+          <Pressable onPress={sendPasswordReset} disabled={authMode !== null} style={{ alignSelf: 'flex-end', paddingVertical: 4 }}>
+            <Text style={styles.signOut}>{authMode === 'reset' ? 'Invio in corso…' : 'Password dimenticata?'}</Text>
+          </Pressable>
           <Pressable style={styles.secondaryButton} onPress={signInWithPassword} disabled={authMode !== null}>
             {authMode === 'password' ? <ActivityIndicator color={GREEN} /> : <Text style={styles.secondaryButtonText}>Accedi con email</Text>}
           </Pressable>
