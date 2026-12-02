@@ -27,6 +27,10 @@ export default function AppTabs() {
           <TabTrigger name="explore" href="/explore" asChild>
             <TabButton>Explore</TabButton>
           </TabTrigger>
+          {/* Route web-only: accessibile digitando /admin, mai mostrata nella navigazione pubblica. */}
+          <TabTrigger name="admin" href="/admin" asChild>
+            <Pressable style={{ display: 'none' }} />
+          </TabTrigger>
         </CustomTabList>
       </TabList>
     </Tabs>
