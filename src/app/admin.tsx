@@ -1,4 +1,4 @@
-import { createElement, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -465,7 +465,7 @@ export default function BinAdminScreen() {
               </View>
               <View style={styles.groupCount}><Text style={styles.groupCountText}>{group.items.length}</Text></View>
             </View>
-            <MapPreview points={group.items[0]?.nearby_points ?? []} />
+            <NearbyPoints points={group.items[0]?.nearby_points ?? []} />
             {group.items.map((item) => (
               <ModerationCard key={item.id} item={item} type="contribution" grouped analysis={analyses[`contribution:${item.id}`] ?? item.ai_analysis?.analysis ?? undefined} analyzing={analyzing === `contribution:${item.id}`} moderating={moderating === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} onDecision={(decision) => moderate('contribution', item, decision)} />
             ))}
@@ -495,19 +495,32 @@ function groupContributions(items: QueueItem[]) {
   })).sort((a, b) => new Date(b.items[0]?.created_at ?? 0).getTime() - new Date(a.items[0]?.created_at ?? 0).getTime());
 }
 
-function MapPreview({ points }: { points: MapPoint[] }) {
+function NearbyPoints({ points }: { points: MapPoint[] }) {
   const validPoints = points.filter((point) => Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
   const target = validPoints.find((point) => point.is_target);
-  if (!target) {
-    return <View style={styles.mapUnavailable}><Text style={styles.cardText}>Posizione geografica non disponibile per questo punto.</Text></View>;
+  const nearby = validPoints.filter((point) => !point.is_target);
+  if (!target || nearby.length === 0) {
+    return <View style={styles.nearbyEmpty}><Text style={styles.cardText}>{!target ? 'Posizione geografica non disponibile.' : 'Nessun altro punto BIN rilevato nelle vicinanze.'}</Text></View>;
   }
-  const safePoints = JSON.stringify(validPoints).replace(/</g, '\\u003c');
-  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;margin:0} .leaflet-container{font:13px Arial}</style></head><body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>const pts=${safePoints};const target=pts.find(p=>p.is_target);const map=L.map('map').setView([target.latitude,target.longitude],16);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,attribution:'© OpenStreetMap'}).addTo(map);pts.forEach(p=>{const marker=L.circleMarker([p.latitude,p.longitude],{radius:p.is_target?10:7,color:p.is_target?'#ffffff':'#ffffff',weight:2,fillColor:p.is_target?'#204B3A':'#2586C7',fillOpacity:1}).addTo(map);marker.bindPopup((p.is_target?'PUNTO SEGNALATO · ':'Altro punto BIN · ')+(p.title||'Punto senza titolo'));if(p.is_target)marker.openPopup();});</script></body></html>`;
-  const mapUrl = `https://www.openstreetmap.org/?mlat=${target.latitude}&mlon=${target.longitude}#map=18/${target.latitude}/${target.longitude}`;
-  return <View style={styles.mapPreviewWrap}>
-    {createElement('iframe' as any, { title: 'Mappa dei punti BIN nelle vicinanze', srcDoc: html, style: { width: '100%', height: 245, border: 0, borderRadius: 10 }, loading: 'lazy' })}
-    <Pressable onPress={() => window.open(mapUrl, '_blank', 'noopener,noreferrer')} style={styles.mapExternalLink}><Text style={styles.mapExternalText}>Apri mappa più grande ↗</Text></Pressable>
-    <Text style={styles.mapLegend}>Punto segnalato: verde · Altri punti BIN vicini: blu</Text>
+  const distanceInMeters = (point: MapPoint) => {
+    const radians = (value: number) => value * Math.PI / 180;
+    const lat1 = radians(target.latitude);
+    const lat2 = radians(point.latitude);
+    const dLat = lat2 - lat1;
+    const dLon = radians(point.longitude - target.longitude);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  };
+  return <View style={styles.nearbyWrap}>
+    <Text style={styles.nearbyHeading}>Altri punti BIN entro 1 km</Text>
+    {nearby.sort((a, b) => distanceInMeters(a) - distanceInMeters(b)).map((point) => (
+      <View key={point.point_id} style={styles.nearbyRow}>
+        <View style={styles.nearbyDot} />
+        <Text style={styles.nearbyName}>{point.title || 'Punto senza titolo'}</Text>
+        <Text style={styles.nearbyDistance}>{distanceInMeters(point)} m</Text>
+      </View>
+    ))}
+    <Text style={styles.nearbyHint}>Il punto segnalato è distinto dagli altri punti BIN elencati.</Text>
   </View>;
 }
 
@@ -624,11 +637,14 @@ const styles = StyleSheet.create({
   pointGroupHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   groupCount: { minWidth: 34, height: 34, borderRadius: 12, backgroundColor: '#EAF1EA', alignItems: 'center', justifyContent: 'center' },
   groupCountText: { color: GREEN, fontSize: 15, fontWeight: '900' },
-  mapPreviewWrap: { overflow: 'hidden', borderRadius: 10, borderWidth: 1, borderColor: '#E1E8E0', backgroundColor: '#F7F9F6' },
-  mapUnavailable: { borderRadius: 10, padding: 12, backgroundColor: '#F5F6F1' },
-  mapExternalLink: { paddingHorizontal: 11, paddingTop: 8, paddingBottom: 3, alignSelf: 'flex-start' },
-  mapExternalText: { color: GREEN, fontSize: 12, fontWeight: '800' },
-  mapLegend: { color: MUTED, fontSize: 10, paddingHorizontal: 11, paddingBottom: 9 },
+  nearbyWrap: { borderRadius: 10, padding: 12, backgroundColor: '#F5F7F3', gap: 8 },
+  nearbyEmpty: { borderRadius: 10, padding: 12, backgroundColor: '#F5F7F3' },
+  nearbyHeading: { color: GREEN, fontSize: 12, fontWeight: '800' },
+  nearbyRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  nearbyDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#2586C7' },
+  nearbyName: { flex: 1, color: INK, fontSize: 13, fontWeight: '600' },
+  nearbyDistance: { color: MUTED, fontSize: 12, fontWeight: '700' },
+  nearbyHint: { color: MUTED, fontSize: 11, lineHeight: 16, marginTop: 2 },
   reportCard: { backgroundColor: WHITE, borderRadius: 15, borderWidth: 1, borderColor: '#E4E9E2', padding: 17, marginBottom: 12, gap: 8 },
   reportCardGrouped: { backgroundColor: '#FBFCFA', borderColor: '#E7ECE6', marginBottom: 0 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
