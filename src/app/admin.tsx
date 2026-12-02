@@ -314,6 +314,13 @@ export default function BinAdminScreen() {
     }
   }
 
+  function openPointInBin(pointId: string) {
+    if (!pointId) return;
+    const deepLink = `bin:///?moderatorPoint=${encodeURIComponent(pointId)}`;
+    setNotice('Sto aprendo BIN sulla mappa. Se non succede nulla, verifica che l’app sia installata sul dispositivo.');
+    window.location.href = deepLink;
+  }
+
   async function signOut() {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -465,6 +472,9 @@ export default function BinAdminScreen() {
               </View>
               <View style={styles.groupCount}><Text style={styles.groupCountText}>{group.items.length}</Text></View>
             </View>
+            <Pressable style={styles.openMapButton} onPress={() => openPointInBin(group.pointId)}>
+              <Text style={styles.openMapButtonText}>Apri questo punto sulla mappa BIN</Text>
+            </Pressable>
             <NearbyPoints points={group.items[0]?.nearby_points ?? []} />
             {group.items.map((item) => (
               <ModerationCard key={item.id} item={item} type="contribution" grouped analysis={analyses[`contribution:${item.id}`] ?? item.ai_analysis?.analysis ?? undefined} analyzing={analyzing === `contribution:${item.id}`} moderating={moderating === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} onDecision={(decision) => moderate('contribution', item, decision)} />
@@ -474,7 +484,7 @@ export default function BinAdminScreen() {
         <Text style={styles.sectionTitle}>Possibili duplicati <Text style={styles.count}>({duplicateItems.length})</Text></Text>
         {duplicateItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun duplicato da verificare.</Text> : null}
         {duplicateItems.map((item) => (
-          <ModerationCard key={item.id} item={item} type="duplicate_report" analysis={analyses[`duplicate_report:${item.id}`] ?? item.ai_analysis?.analysis ?? undefined} analyzing={analyzing === `duplicate_report:${item.id}`} moderating={moderating === `duplicate_report:${item.id}`} onAnalyze={() => analyze('duplicate_report', item)} onDecision={(decision) => moderate('duplicate_report', item, decision)} />
+          <ModerationCard key={item.id} item={item} type="duplicate_report" analysis={analyses[`duplicate_report:${item.id}`] ?? item.ai_analysis?.analysis ?? undefined} analyzing={analyzing === `duplicate_report:${item.id}`} moderating={moderating === `duplicate_report:${item.id}`} onAnalyze={() => analyze('duplicate_report', item)} onDecision={(decision) => moderate('duplicate_report', item, decision)} onOpenMap={() => openPointInBin(item.point_id)} />
         ))}
         <Text style={styles.disclaimer}>BIN AI fornisce un parere, non prende decisioni automatiche. Ogni segnalazione resta in attesa della valutazione di un moderatore.</Text>
       </ScrollView>
@@ -524,7 +534,7 @@ function NearbyPoints({ points }: { points: MapPoint[] }) {
   </View>;
 }
 
-function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze, onDecision, grouped = false }: {
+function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze, onDecision, onOpenMap, grouped = false }: {
   item: QueueItem;
   type: 'contribution' | 'duplicate_report';
   analysis?: Analysis;
@@ -532,6 +542,7 @@ function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze
   moderating: boolean;
   onAnalyze: () => void;
   onDecision: (decision: 'accepted' | 'rejected') => void;
+  onOpenMap?: () => void;
   grouped?: boolean;
 }) {
   const message = typeof item.details?.message === 'string' ? item.details.message : '';
@@ -543,6 +554,7 @@ function ModerationCard({ item, type, analysis, analyzing, moderating, onAnalyze
     <View style={[styles.reportCard, grouped && styles.reportCardGrouped]}>
       <View style={styles.cardTop}><Text style={styles.reportKind}>{type === 'contribution' ? 'CONTRIBUTO' : 'DUPLICATO'}</Text><Text style={styles.date}>{new Date(item.created_at).toLocaleDateString('it-IT')}</Text></View>
       <Text style={styles.cardTitle}>{item.point?.title || 'Punto senza titolo'}</Text>
+      {onOpenMap ? <Pressable style={styles.openMapButton} onPress={onOpenMap}><Text style={styles.openMapButtonText}>Apri il punto sulla mappa BIN</Text></Pressable> : null}
       {type === 'duplicate_report' ? <Text style={styles.cardText}>Possibile duplicato di: {item.suspected_duplicate?.title || 'Punto non disponibile'}</Text> : null}
       <Text style={styles.cardText}>Segnalato da {item.reporter}{reportType ? ` · ${reportType}` : ''}</Text>
       {message ? <Text style={styles.message}>{message}</Text> : null}
@@ -634,6 +646,8 @@ const styles = StyleSheet.create({
   count: { color: MUTED, fontSize: 15, fontWeight: '500' },
   empty: { color: MUTED, backgroundColor: WHITE, borderRadius: 12, padding: 17, marginBottom: 22, overflow: 'hidden' },
   pointGroupCard: { backgroundColor: WHITE, borderRadius: 16, borderWidth: 1, borderColor: '#DDE6DC', padding: 14, marginBottom: 16, gap: 10 },
+  openMapButton: { alignSelf: 'flex-start', borderWidth: 1, borderColor: '#B9CCBE', backgroundColor: '#F3F7F2', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 9, marginBottom: 10 },
+  openMapButtonText: { color: GREEN, fontSize: 12, fontWeight: '800' },
   pointGroupHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   groupCount: { minWidth: 34, height: 34, borderRadius: 12, backgroundColor: '#EAF1EA', alignItems: 'center', justifyContent: 'center' },
   groupCountText: { color: GREEN, fontSize: 15, fontWeight: '900' },
