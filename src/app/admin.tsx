@@ -99,7 +99,11 @@ export default function BinAdminScreen() {
   const displayName = useMemo(() => user?.email ?? 'Account BIN', [user]);
 
   useEffect(() => {
-    if (!supabase) {
+    if (Platform.OS !== 'web') {
+    return <View style={styles.center}><Text style={styles.title}>BIN Admin</Text><Text style={styles.muted}>La dashboard amministrativa è disponibile solo sul web.</Text></View>;
+  }
+
+  if (!supabase) {
       setAuthLoading(false);
       return;
     }
