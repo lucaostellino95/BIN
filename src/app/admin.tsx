@@ -72,12 +72,27 @@ export default function BinAdminScreen() {
       try {
         const url = new URL(window.location.href);
         const code = url.searchParams.get('code');
-        if (url.searchParams.get('recovery') === '1') setRecoveryMode(true);
+        const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+        const accessToken = hashParams.get('access_token');
+        const refreshToken = hashParams.get('refresh_token');
+        const recoveryFromUrl = url.searchParams.get('recovery') === '1'
+          || hashParams.get('type') === 'recovery';
+
+        if (recoveryFromUrl && alive) setRecoveryMode(true);
+
         if (code) {
           const { data, error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) throw error;
           if (alive && data.session) setSession(data.session);
-          window.history.replaceState({}, document.title, '/admin');
+          window.history.replaceState({}, document.title, '/admin?recovery=1');
+        } else if (accessToken && refreshToken) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (error) throw error;
+          if (alive && data.session) setSession(data.session);
+          window.history.replaceState({}, document.title, '/admin?recovery=1');
         } else {
           const { data, error } = await supabase.auth.getSession();
           if (error) throw error;
