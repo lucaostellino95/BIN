@@ -629,36 +629,8 @@ export default function HomeScreen() {
     };
   }, []);
 
-  useEffect(() => {
-    const client = supabase;
-    if (!client) return;
-
-    let active = true;
-    const redirectStaffAccount = async () => {
-      const { data, error } = await client.auth.getSession();
-      if (!active || error || moderatorPoint) return;
-      const role = data.session?.user?.app_metadata?.bin_role;
-      if (role === 'admin' || role === 'moderator') {
-        router.replace('/admin');
-      }
-    };
-    void redirectStaffAccount();
-
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
-      if (!active || moderatorPoint) return;
-      const role = session?.user?.app_metadata?.bin_role;
-      if (role === 'admin' || role === 'moderator') {
-        setTimeout(() => {
-          if (active) router.replace('/admin');
-        }, 0);
-      }
-    });
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, [moderatorPoint, router]);
+  // La dashboard Admin si apre esplicitamente; evitiamo redirect automatici
+  // durante il montaggio della mappa nativa su Expo Go.
 
   useEffect(() => {
     const client = supabase;
