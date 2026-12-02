@@ -85,6 +85,9 @@ export default function BinAdminScreen() {
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [moderating, setModerating] = useState<string | null>(null);
+  const [staff, setStaff] = useState<Array<{ id: string; email: string; role: 'admin' | 'moderator' }>>([]);
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffBusy, setStaffBusy] = useState(false);
 
   const userRole = user?.app_metadata?.bin_role;
   const isAdmin = userRole === 'admin';
@@ -168,6 +171,43 @@ export default function BinAdminScreen() {
   useEffect(() => {
     if (isModerator) void refreshQueue();
   }, [isModerator]);
+
+  useEffect(() => {
+    if (isAdmin) void loadStaff();
+    else setStaff([]);
+  }, [isAdmin]);
+
+  async function loadStaff() {
+    if (!supabase) return;
+    try {
+      const { data, error } = await supabase.functions.invoke('bin-admin', { body: { action: 'manage_roles', operation: 'list' } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setStaff(data.staff ?? []);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non riesco a caricare gli account autorizzati.');
+    }
+  }
+
+  async function setStaffRole(targetEmail: string, role: 'moderator' | 'user') {
+    if (!supabase) return;
+    setStaffBusy(true);
+    setNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('bin-admin', {
+        body: { action: 'manage_roles', operation: 'set', email: targetEmail, role },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setStaffEmail('');
+      await loadStaff();
+      setNotice(role === 'moderator' ? 'Account promosso a moderatore.' : 'Ruolo di moderatore rimosso.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non riesco ad aggiornare il ruolo.');
+    } finally {
+      setStaffBusy(false);
+    }
+  }
 
   async function refreshQueue() {
     if (!supabase) return;
@@ -437,6 +477,30 @@ export default function BinAdminScreen() {
             <Pressable onPress={signOut} style={styles.accountAction}><Text style={styles.signOut}>Esci</Text></Pressable>
           </View>
         </View>
+        {isAdmin ? (
+          <View style={styles.staffPanel}>
+            <Text style={styles.sectionTitle}>Gestione moderatori</Text>
+            <Text style={styles.muted}>Inserisci l’email di un account BIN già registrato per abilitarlo alla moderazione. Solo tu puoi gestire questi ruoli.</Text>
+            <TextInput style={styles.input} value={staffEmail} onChangeText={setStaffEmail} placeholder="Email dell’account BIN" autoCapitalize="none" keyboardType="email-address" />
+            <Pressable style={styles.aiButton} onPress={() => setStaffRole(staffEmail, 'moderator')} disabled={staffBusy || !staffEmail.trim()}>
+              {staffBusy ? <ActivityIndicator color={WHITE} /> : <Text style={styles.aiButtonText}>Aggiungi moderatore</Text>}
+            </Pressable>
+            <Text style={styles.staffHeading}>Account autorizzati</Text>
+            {staff.length === 0 ? <Text style={styles.cardText}>Nessun moderatore aggiuntivo.</Text> : staff.map((member) => (
+              <View key={member.id} style={styles.staffRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.staffEmail}>{member.email}</Text>
+                  <Text style={styles.cardText}>{member.role === 'admin' ? 'Amministratore' : 'Moderatore'}</Text>
+                </View>
+                {member.role === 'moderator' ? (
+                  <Pressable onPress={() => setStaffRole(member.email, 'user')} disabled={staffBusy} style={styles.staffRemoveButton}>
+                    <Text style={styles.staffRemoveText}>Rimuovi</Text>
+                  </Pressable>
+                ) : <Text style={styles.staffProtected}>Protetto</Text>}
+              </View>
+            ))}
+          </View>
+        ) : null}
         {showPasswordForm ? (
           <View style={styles.passwordCard}>
             <Text style={styles.sectionTitle}>Cambia password</Text>
@@ -632,6 +696,13 @@ const styles = StyleSheet.create({
   footer: { color: MUTED, fontSize: 12, marginTop: 20 },
   topBar: { backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: '#E6EAE4', paddingHorizontal: 24, paddingVertical: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16 },
   topSubtitle: { color: MUTED, fontSize: 12, marginTop: 3 },
+  staffPanel: { backgroundColor: WHITE, borderWidth: 1, borderColor: '#DDE6DC', borderRadius: 16, padding: 17, marginBottom: 22, gap: 10 },
+  staffHeading: { color: INK, fontSize: 13, fontWeight: '800', marginTop: 8 },
+  staffRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#EEF1EC' },
+  staffEmail: { color: INK, fontSize: 13, fontWeight: '700' },
+  staffRemoveButton: { borderWidth: 1, borderColor: '#E8C8C3', backgroundColor: '#F8ECEA', borderRadius: 8, paddingVertical: 7, paddingHorizontal: 10 },
+  staffRemoveText: { color: '#A23A32', fontSize: 11, fontWeight: '800' },
+  staffProtected: { color: GREEN, fontSize: 11, fontWeight: '800' },
   accountToolbar: { backgroundColor: WHITE, borderWidth: 1, borderColor: '#E4E9E2', borderRadius: 12, padding: 14, marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 },
   accountActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 16 },
   accountAction: { paddingVertical: 6, paddingHorizontal: 4 },
