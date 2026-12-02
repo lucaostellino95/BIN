@@ -1,0 +1,376 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import type { Session, User } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
+
+type Analysis = {
+  recommendation: 'accept' | 'reject' | 'needs_changes' | 'flagged';
+  confidence: number;
+  severity: 'low' | 'medium' | 'high';
+  summary: string;
+  reason: string;
+  missing_information: string[];
+  flags: string[];
+  requiresHumanDecision: true;
+};
+
+type QueueItem = {
+  id: string;
+  created_at: string;
+  reporter: string;
+  point?: { title?: string | null; description?: string | null } | null;
+  suspected_duplicate?: { title?: string | null } | null;
+  contribution_type?: string;
+  proposed_operational_status?: string | null;
+  proposed_title?: string | null;
+  proposed_description?: string | null;
+  details?: Record<string, unknown>;
+  explanation?: string | null;
+};
+
+const GREEN = '#204B3A';
+const INK = '#1D2923';
+const MUTED = '#718078';
+const PAPER = '#F5F6F1';
+const WHITE = '#FFFFFF';
+
+export default function BinAdminScreen() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [queue, setQueue] = useState<{ contributions: QueueItem[]; duplicates: QueueItem[]; totals: { pending: number } } | null>(null);
+  const [analyses, setAnalyses] = useState<Record<string, Analysis>>({});
+  const [analyzing, setAnalyzing] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [notice, setNotice] = useState('');
+  const [authMode, setAuthMode] = useState<'google' | 'password' | null>(null);
+
+  const isModerator = user?.app_metadata?.bin_role === 'admin' || user?.app_metadata?.bin_role === 'moderator';
+  const displayName = useMemo(() => user?.email ?? 'Account BIN', [user]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !supabase) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let alive = true;
+    const finishAuth = async () => {
+      try {
+        const url = new URL(window.location.href);
+        const code = url.searchParams.get('code');
+        if (code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+          if (alive && data.session) setSession(data.session);
+          window.history.replaceState({}, document.title, '/admin');
+        } else {
+          const { data, error } = await supabase.auth.getSession();
+          if (error) throw error;
+          if (alive) setSession(data.session);
+        }
+      } catch (error) {
+        if (alive) setNotice(error instanceof Error ? error.message : 'Accesso non riuscito.');
+      } finally {
+        if (alive) setAuthLoading(false);
+      }
+    };
+    void finishAuth();
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (alive) setSession(nextSession);
+    });
+    return () => {
+      alive = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !session) {
+      setUser(null);
+      setQueue(null);
+      return;
+    }
+    let alive = true;
+    void supabase.auth.getUser().then(({ data, error }) => {
+      if (!alive) return;
+      if (error) {
+        setNotice('Sessione non valida. Accedi di nuovo.');
+        setUser(null);
+        return;
+      }
+      setUser(data.user);
+    });
+    return () => { alive = false; };
+  }, [session]);
+
+  useEffect(() => {
+    if (isModerator) void refreshQueue();
+  }, [isModerator]);
+
+  async function refreshQueue() {
+    if (!supabase) return;
+    setLoading(true);
+    setNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('bin-admin', { body: { action: 'queue' } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setQueue(data);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Non riesco a caricare le segnalazioni.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function signInWithGoogle() {
+    if (!supabase) return;
+    setAuthMode('google');
+    setNotice('');
+    try {
+      const redirectTo = `${window.location.origin}/admin`;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo },
+      });
+      if (error) throw error;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Accesso Google non riuscito.');
+      setAuthMode(null);
+    }
+  }
+
+  async function signInWithPassword() {
+    if (!supabase) return;
+    if (!email.trim() || !password) {
+      setNotice('Inserisci email e password.');
+      return;
+    }
+    setAuthMode('password');
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw error;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Accesso non riuscito.');
+    } finally {
+      setAuthMode(null);
+    }
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setAnalyses({});
+    setQueue(null);
+    setNotice('');
+  }
+
+  async function analyze(entityType: 'contribution' | 'duplicate_report', item: QueueItem) {
+    if (!supabase) return;
+    const key = `${entityType}:${item.id}`;
+    setAnalyzing(key);
+    setNotice('');
+    try {
+      const { data, error } = await supabase.functions.invoke('bin-admin', {
+        body: { action: 'analyze', entityType, entityId: item.id },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setAnalyses((current) => ({ ...current, [key]: data.analysis as Analysis }));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'BIN AI non è riuscita ad analizzare la segnalazione.');
+    } finally {
+      setAnalyzing(null);
+    }
+  }
+
+  if (Platform.OS !== 'web') {
+    return <View style={styles.center}><Text style={styles.title}>BIN Admin</Text><Text style={styles.muted}>La dashboard amministrativa è disponibile solo sul web.</Text></View>;
+  }
+
+  if (!supabase) {
+    return <View style={styles.center}><Text style={styles.title}>BIN Admin</Text><Text style={styles.muted}>Configurazione Supabase non disponibile.</Text></View>;
+  }
+
+  if (authLoading) {
+    return <View style={styles.center}><ActivityIndicator color={GREEN} /><Text style={styles.muted}>Verifica accesso…</Text></View>;
+  }
+
+  if (!session) {
+    return (
+      <ScrollView contentContainerStyle={styles.loginPage}>
+        <View style={styles.brandMark}><Text style={styles.brandMarkText}>B</Text></View>
+        <Text style={styles.brand}>BIN <Text style={styles.brandAdmin}>ADMIN</Text></Text>
+        <Text style={styles.subtitle}>Area riservata alla gestione della community</Text>
+        <View style={styles.loginCard}>
+          <Text style={styles.title}>Accedi</Text>
+          <Text style={styles.muted}>Usa lo stesso account con cui gestisci BIN.</Text>
+          <Pressable style={styles.googleButton} onPress={signInWithGoogle} disabled={authMode !== null}>
+            {authMode === 'google' ? <ActivityIndicator color={WHITE} /> : <Text style={styles.googleButtonText}>Continua con Google</Text>}
+          </Pressable>
+          <Text style={styles.separator}>oppure accedi con email</Text>
+          <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="Email" autoCapitalize="none" keyboardType="email-address" />
+          <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry />
+          <Pressable style={styles.secondaryButton} onPress={signInWithPassword} disabled={authMode !== null}>
+            {authMode === 'password' ? <ActivityIndicator color={GREEN} /> : <Text style={styles.secondaryButtonText}>Accedi con email</Text>}
+          </Pressable>
+          {notice ? <Text style={styles.error}>{notice}</Text> : null}
+        </View>
+        <Text style={styles.footer}>Accesso protetto da Supabase Auth</Text>
+      </ScrollView>
+    );
+  }
+
+  if (!isModerator) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.title}>Accesso non autorizzato</Text>
+        <Text style={styles.muted}>Questo account non ha i permessi per entrare in BIN Admin.</Text>
+        <Text style={styles.account}>{displayName}</Text>
+        <Pressable style={styles.secondaryButton} onPress={signOut}><Text style={styles.secondaryButtonText}>Esci</Text></Pressable>
+      </View>
+    );
+  }
+
+  const contributionItems = queue?.contributions ?? [];
+  const duplicateItems = queue?.duplicates ?? [];
+
+  return (
+    <View style={styles.page}>
+      <View style={styles.topBar}>
+        <View><Text style={styles.brand}>BIN <Text style={styles.brandAdmin}>ADMIN</Text></Text><Text style={styles.topSubtitle}>Centro di moderazione</Text></View>
+        <View style={styles.accountArea}><Text style={styles.account}>{displayName}</Text><Pressable onPress={signOut}><Text style={styles.signOut}>Esci</Text></Pressable></View>
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.headingRow}>
+          <View style={{ flex: 1 }}><Text style={styles.pageTitle}>Panoramica</Text><Text style={styles.muted}>Le segnalazioni della community, con il supporto di BIN AI.</Text></View>
+          <Pressable style={styles.refreshButton} onPress={refreshQueue} disabled={loading}><Text style={styles.refreshText}>{loading ? 'Aggiorno…' : 'Aggiorna'}</Text></Pressable>
+        </View>
+        <View style={styles.statCard}><Text style={styles.statNumber}>{queue?.totals.pending ?? '—'}</Text><Text style={styles.statLabel}>Segnalazioni in attesa</Text></View>
+        {notice ? <Text style={styles.error}>{notice}</Text> : null}
+        {loading && !queue ? <View style={styles.loadingRow}><ActivityIndicator color={GREEN} /><Text style={styles.muted}>Caricamento segnalazioni…</Text></View> : null}
+        <Text style={styles.sectionTitle}>Contributi sui punti <Text style={styles.count}>({contributionItems.length})</Text></Text>
+        {contributionItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun contributo in attesa.</Text> : null}
+        {contributionItems.map((item) => (
+          <ModerationCard key={item.id} item={item} type="contribution" analysis={analyses[`contribution:${item.id}`]} analyzing={analyzing === `contribution:${item.id}`} onAnalyze={() => analyze('contribution', item)} />
+        ))}
+        <Text style={styles.sectionTitle}>Possibili duplicati <Text style={styles.count}>({duplicateItems.length})</Text></Text>
+        {duplicateItems.length === 0 && !loading ? <Text style={styles.empty}>Nessun duplicato da verificare.</Text> : null}
+        {duplicateItems.map((item) => (
+          <ModerationCard key={item.id} item={item} type="duplicate_report" analysis={analyses[`duplicate_report:${item.id}`]} analyzing={analyzing === `duplicate_report:${item.id}`} onAnalyze={() => analyze('duplicate_report', item)} />
+        ))}
+        <Text style={styles.disclaimer}>BIN AI fornisce un parere, non prende decisioni automatiche. Ogni segnalazione resta in attesa della valutazione di un moderatore.</Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+function ModerationCard({ item, type, analysis, analyzing, onAnalyze }: {
+  item: QueueItem;
+  type: 'contribution' | 'duplicate_report';
+  analysis?: Analysis;
+  analyzing: boolean;
+  onAnalyze: () => void;
+}) {
+  const message = typeof item.details?.message === 'string' ? item.details.message : '';
+  const reportType = typeof item.details?.report_type === 'string' ? item.details.report_type : item.contribution_type;
+  const recommendation = analysis?.recommendation === 'accept' ? 'Favorevole'
+    : analysis?.recommendation === 'reject' ? 'Contraria'
+    : analysis?.recommendation === 'flagged' ? 'Attenzione richiesta' : 'Servono dettagli';
+  return (
+    <View style={styles.reportCard}>
+      <View style={styles.cardTop}><Text style={styles.reportKind}>{type === 'contribution' ? 'CONTRIBUTO' : 'DUPLICATO'}</Text><Text style={styles.date}>{new Date(item.created_at).toLocaleDateString('it-IT')}</Text></View>
+      <Text style={styles.cardTitle}>{item.point?.title || 'Punto senza titolo'}</Text>
+      {type === 'duplicate_report' ? <Text style={styles.cardText}>Possibile duplicato di: {item.suspected_duplicate?.title || 'Punto non disponibile'}</Text> : null}
+      <Text style={styles.cardText}>Segnalato da {item.reporter}{reportType ? ` · ${reportType}` : ''}</Text>
+      {message ? <Text style={styles.message}>{message}</Text> : null}
+      {item.explanation ? <Text style={styles.message}>{item.explanation}</Text> : null}
+      {item.proposed_operational_status ? <Text style={styles.cardText}>Stato proposto: {item.proposed_operational_status}</Text> : null}
+      {item.proposed_title ? <Text style={styles.cardText}>Titolo proposto: {item.proposed_title}</Text> : null}
+      {item.proposed_description ? <Text style={styles.cardText}>Descrizione proposta: {item.proposed_description}</Text> : null}
+      <Pressable style={styles.aiButton} onPress={onAnalyze} disabled={analyzing}>
+        {analyzing ? <ActivityIndicator color={WHITE} /> : <Text style={styles.aiButtonText}>Analizza con BIN AI</Text>}
+      </Pressable>
+      {analysis ? (
+        <View style={styles.analysisBox}>
+          <View style={styles.analysisHeader}><Text style={styles.analysisTitle}>Valutazione BIN AI</Text><Text style={styles.confidence}>{Math.round(analysis.confidence * 100)}% · {analysis.severity === 'high' ? 'Priorità alta' : analysis.severity === 'medium' ? 'Priorità media' : 'Priorità bassa'}</Text></View>
+          <Text style={styles.recommendation}>{recommendation}</Text>
+          <Text style={styles.cardText}>{analysis.summary}</Text>
+          {analysis.reason ? <Text style={styles.cardText}>{analysis.reason}</Text> : null}
+          {analysis.missing_information.length ? <Text style={styles.cardText}>Da chiarire: {analysis.missing_information.join(' · ')}</Text> : null}
+          {analysis.flags.length ? <Text style={styles.error}>Attenzioni: {analysis.flags.join(' · ')}</Text> : null}
+          <Text style={styles.humanReview}>Decisione sempre affidata a un moderatore.</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: PAPER },
+  loginPage: { flexGrow: 1, backgroundColor: PAPER, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  center: { flex: 1, backgroundColor: PAPER, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14 },
+  brandMark: { width: 54, height: 54, borderRadius: 18, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  brandMarkText: { color: WHITE, fontSize: 28, fontWeight: '800' },
+  brand: { color: GREEN, fontSize: 23, fontWeight: '900', letterSpacing: 1.1 },
+  brandAdmin: { color: MUTED, fontSize: 13, letterSpacing: 2 },
+  subtitle: { color: MUTED, fontSize: 14, marginTop: 7, marginBottom: 24, textAlign: 'center' },
+  loginCard: { width: '100%', maxWidth: 430, backgroundColor: WHITE, borderRadius: 20, padding: 24, gap: 13, borderWidth: 1, borderColor: '#E4E9E2' },
+  title: { color: INK, fontSize: 25, fontWeight: '800', textAlign: 'center' },
+  muted: { color: MUTED, fontSize: 14, lineHeight: 21 },
+  googleButton: { backgroundColor: GREEN, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 10, minHeight: 48, justifyContent: 'center' },
+  googleButtonText: { color: WHITE, fontWeight: '700', fontSize: 15 },
+  separator: { color: MUTED, textAlign: 'center', fontSize: 12, marginVertical: 2 },
+  input: { borderWidth: 1, borderColor: '#DDE4DC', borderRadius: 11, paddingHorizontal: 13, paddingVertical: 12, fontSize: 15, color: INK, backgroundColor: WHITE },
+  secondaryButton: { borderWidth: 1, borderColor: '#C9D6CB', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', minHeight: 46, justifyContent: 'center' },
+  secondaryButtonText: { color: GREEN, fontWeight: '700' },
+  footer: { color: MUTED, fontSize: 12, marginTop: 20 },
+  topBar: { backgroundColor: WHITE, borderBottomWidth: 1, borderBottomColor: '#E6EAE4', paddingHorizontal: 24, paddingVertical: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16 },
+  topSubtitle: { color: MUTED, fontSize: 12, marginTop: 3 },
+  accountArea: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  account: { color: MUTED, fontSize: 12 },
+  signOut: { color: GREEN, fontWeight: '700', fontSize: 13 },
+  content: { width: '100%', maxWidth: 980, alignSelf: 'center', padding: 24, paddingBottom: 60 },
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginBottom: 18 },
+  pageTitle: { color: INK, fontSize: 27, fontWeight: '800', marginBottom: 4 },
+  refreshButton: { backgroundColor: WHITE, borderWidth: 1, borderColor: '#DDE4DC', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  refreshText: { color: GREEN, fontWeight: '700' },
+  statCard: { backgroundColor: GREEN, borderRadius: 16, padding: 20, marginBottom: 28, width: '100%' },
+  statNumber: { color: WHITE, fontSize: 34, fontWeight: '800' },
+  statLabel: { color: '#DDE8E0', fontSize: 13, marginTop: 2 },
+  sectionTitle: { color: INK, fontSize: 19, fontWeight: '800', marginBottom: 12, marginTop: 8 },
+  count: { color: MUTED, fontSize: 15, fontWeight: '500' },
+  empty: { color: MUTED, backgroundColor: WHITE, borderRadius: 12, padding: 17, marginBottom: 22, overflow: 'hidden' },
+  reportCard: { backgroundColor: WHITE, borderRadius: 15, borderWidth: 1, borderColor: '#E4E9E2', padding: 17, marginBottom: 12, gap: 8 },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  reportKind: { color: GREEN, fontSize: 10, fontWeight: '900', letterSpacing: 1.1 },
+  date: { color: MUTED, fontSize: 11 },
+  cardTitle: { color: INK, fontSize: 17, fontWeight: '800' },
+  cardText: { color: MUTED, fontSize: 13, lineHeight: 19 },
+  message: { color: INK, fontSize: 14, lineHeight: 21, backgroundColor: PAPER, borderRadius: 10, padding: 12, overflow: 'hidden' },
+  aiButton: { alignSelf: 'flex-start', backgroundColor: GREEN, borderRadius: 10, paddingVertical: 11, paddingHorizontal: 15, minHeight: 42, justifyContent: 'center' },
+  aiButtonText: { color: WHITE, fontWeight: '700', fontSize: 13 },
+  analysisBox: { backgroundColor: '#F1F5F0', borderRadius: 12, padding: 14, gap: 7, marginTop: 4 },
+  analysisHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  analysisTitle: { color: GREEN, fontWeight: '800', fontSize: 14 },
+  confidence: { color: MUTED, fontSize: 11 },
+  recommendation: { color: INK, fontSize: 15, fontWeight: '800' },
+  humanReview: { color: GREEN, fontSize: 11, fontWeight: '700', marginTop: 3 },
+  disclaimer: { color: MUTED, fontSize: 12, lineHeight: 18, marginTop: 24, textAlign: 'center' },
+  error: { color: '#A23A32', fontSize: 13, lineHeight: 19, marginTop: 6 },
+  loadingRow: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 16 },
+});
